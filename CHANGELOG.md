@@ -2,6 +2,21 @@
 
 本文件记录 `@5318vo/dsh-worktree` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.0.0] - 2026-12-03 · 架构全量模块化与 Orbital Studio 前端重构
+
+### 前端 UI 重构（Orbital Studio）
+
+- 全新明暗双主题色板与层次体系：暗色采用深海石墨画布（`#090b10`）+ 层次卡片（`#10141d`）+ 电光靛蓝主色（`#6366f1` / `#818cf8`）；亮色采用瓷白画布（`#f8fafc`）+ 纯白浮雕卡片 + 深靛蓝主色（`#4f46e5`），所有元数据文字与错误提示继续满足 WCAG AA 对比度标准。
+- 全新三栏空间与组件视觉：左栏 Rail（`292px`）升级为圆角任务卡片流、选中态 3px 左侧靛蓝指示条与悬浮操作栏；中央 Stage 升级为 50px 磨砂玻璃顶栏、胶囊式分支面包屑、顶部环境微光 Hero 标题区、分段胶囊 Tab 切换器与 Bento 圆角内容卡片组；右栏 Inspector（`304px`）重构为独立微卡片组；项目总览升级为 4 列 Bento KPI 指标卡，弹窗升级为 14px 圆角磨砂壳层与胶囊 Toast。
+- 同步更新 `docs/frontend-design.md` 前端设计文档。
+
+### 架构重构（保留 100% 既有功能）
+
+- 存储层：`src/store.ts` 拆分为 `src/store/{types,io,lock,instances,task-ops,migration,index}.ts`。
+- 接口与工具层：`src/http.ts` 拆分为 `src/http/{core,index}.ts` 与 `src/http/routes/{system,projects,tasks}.ts`；`src/tools.ts` 拆分为 `src/tools/{format,schemas,index}.ts`。
+- 合并引擎：`src/runtime/merge.ts` 拆分为 `src/runtime/merge/{preview,preflight,execute,reconcile,index}.ts`。
+- 前端代码与样式：`src/client/stage.ts`、`src/client/rail.ts`、`src/client/project-detail.ts` 与 142 KB 样式表全部拆分为领域子模块包。
+
 ## [1.15.0] - 2026-11-23 · 执行节奏与风险可视化
 
 ### 新增
