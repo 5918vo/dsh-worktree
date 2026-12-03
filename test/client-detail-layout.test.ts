@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { stageGridClass, panelToggleAttrs } from '../src/client/detail-layout.js'
+import { WORKBENCH_CSS } from '../src/client/styles/workbench.js'
 
 /**
  * The project overview and the task stage share one board inspector toggle.
@@ -25,7 +26,7 @@ test('panelToggleAttrs follow the panel state', () => {
 })
 
 test('the project detail toggle spreads the shared attrs', () => {
-  const src = readFileSync(new URL('../src/client/project-detail.ts', import.meta.url), 'utf8')
+  const src = readFileSync(new URL('../src/client/project-detail/index.ts', import.meta.url), 'utf8')
   assert.ok(src.includes('...panelToggleAttrs(!!props.inspectorHidden, t)'))
   // A hardcoded aria-label/title next to the spread would silently win.
   assert.equal(/title: props\.inspectorHidden \? t\.expand/.test(src), false)
@@ -33,7 +34,7 @@ test('the project detail toggle spreads the shared attrs', () => {
 })
 
 test('the project detail stylesheet collapses the column and hides the panel', () => {
-  const css = readFileSync(new URL('../src/client/styles/workbench.ts', import.meta.url), 'utf8')
+  const css = WORKBENCH_CSS
   const management = '.dshw-board .dshwd-management .dshw-detail-inner.dshw-stage-grid'
   // Same specificity family as the grid rules the board already ships; the
   // legacy `.dshw-inspector-hidden` rule only matches an ancestor, so the
@@ -43,7 +44,7 @@ test('the project detail stylesheet collapses the column and hides the panel', (
 })
 
 test('the project inspector never becomes an overlay', () => {
-  const css = readFileSync(new URL('../src/client/styles/workbench.ts', import.meta.url), 'utf8')
+  const css = WORKBENCH_CSS
   // A positioned panel over the stage is what makes report buttons unclickable;
   // the project pane stays in flow (column when wide, stacked block when
   // narrow) and is closed by the toggle instead.
@@ -55,7 +56,7 @@ test('the project inspector never becomes an overlay', () => {
 })
 
 test('the project stage sizes to its content so the stacked inspector starts below it', () => {
-  const css = readFileSync(new URL('../src/client/styles/workbench.ts', import.meta.url), 'utf8')
+  const css = WORKBENCH_CSS
   // `min-height: 100%` made the stage row claim the pane height while its body
   // kept overflowing, which put the inspector on top of the report card.
   assert.ok(css.includes('.dshw-board .dshwd-management .dshw-detail-inner.dshw-stage-grid .dshw-stage { min-height: auto; }'))
