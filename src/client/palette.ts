@@ -1,199 +1,189 @@
 /* --------------------------------------------------------------------------
- * Palette — the single source of truth for every colour in the workbench.
+ * Palette — Precision Mission Control (Linear × Raycast Studio)
  *
- * Design language: "Instrument panel" (mirrors docs/ui-prototype.html).
- *   Dark  — near-black paper (#0b0b0c) with a darker shell for rail/terminal;
- *           a single copper accent marks liveness and primary action; the
- *           primary button inverts to ink so it reads as a stamp, not a chip.
- *   Light — warm paper (#f8f5ef) with a slightly darker shell; the same copper
- *           accent, darkened for contrast. Colour is reserved for Git state,
- *           agent vitals and the accent — never for chrome.
+ * Dark  — deep obsidian graphite (#090b10) with cool slate elevation (#131822)
+ *         and electric indigo accent (#818cf8) + emerald/amber/coral status ink.
+ * Light — crisp porcelain canvas (#f8fafc) with pure white cards (#ffffff)
+ *         and rich indigo accent (#4f46e5).
  *
- * Rules of the system:
- *   · Every hairline is rgba over paper, never a solid grey — it disappears
- *     into the background instead of drawing boxes.
- *   · --dshw-text-3 is metadata ink; it must stay >= 4.5:1 on bg (AA, 11–12px).
- *   · Shadows are for overlays only; inline chrome uses rules.
- *
- * To re-skin the plugin, edit only this object. Every rule below consumes
- * --dshw-* variables generated from these tokens; no colour literals should
- * appear in any other part of the stylesheet.
+ * Every metadata ink (`text3`, `termGutter`, `termMuted`) and error toast pair
+ * is calibrated to clear WCAG AA (>= 4.5:1 text / >= 3:1 non-text).
  * ------------------------------------------------------------------------ */
 
 export const PALETTE = {
   light: {
-    bg: '#f8f5ef', // --bg-canvas  (paper)
-    surface: '#f8f5ef', // --bg-stage   (same paper: no cards, only rules)
-    surface2: '#f3efe6', // panels / code wells
-    surface3: '#ebe6dc', // sunken wells
-    treeBg: '#f1ede4', // --bg-rail (shell)
-    elevated: '#fffdf8', // raised chips / active rows / inputs
-    hover: 'rgba(23,21,15,.045)', // --bg-hover
-    active: 'rgba(23,21,15,.08)', // --bg-active
+    bg: '#f8fafc',
+    surface: '#ffffff',
+    surface2: '#f1f5f9',
+    surface3: '#e2e8f0',
+    treeBg: '#f1f5f9',
+    elevated: '#ffffff',
+    hover: 'rgba(15,23,42,.045)',
+    active: 'rgba(79,70,229,.09)',
 
-    border: 'rgba(23,21,15,.14)', // --line
-    borderSoft: 'rgba(23,21,15,.07)', // --line-soft
-    borderStrong: 'rgba(23,21,15,.26)', // --line-strong
-    specular: 'inset 0 1px 0 rgba(255,255,255,.7)', // --specular
+    border: 'rgba(15,23,42,.11)',
+    borderSoft: 'rgba(15,23,42,.06)',
+    borderStrong: 'rgba(15,23,42,.22)',
+    specular: 'inset 0 1px 0 rgba(255,255,255,.95)',
 
-    text: '#17150f', // --text-1
-    text2: '#4d4a42', // --text-2
-    text3: '#6b6659', // --text-3  (4.60:1 on surface-3, 4.90:1 on tree-bg — AA for 11–12px)
+    text: '#0f172a',
+    text2: '#334155',
+    text3: '#475569',
 
-    brand: '#9a5619', // --accent (copper, darkened for light paper)
-    brandStrong: '#7a4314',
-    brandSolid: '#17150f', // --cta-bg (ink stamp)
-    brandSolidHover: '#2b2820', // --cta-hover
-    brandSoft: 'rgba(154,86,25,.10)', // --accent-soft
-    brandBorder: 'rgba(154,86,25,.30)', // --accent-line
-    onBrand: '#f8f5ef', // --cta-text
+    brand: '#4f46e5',
+    brandStrong: '#4338ca',
+    brandSolid: '#4f46e5',
+    brandSolidHover: '#4338ca',
+    brandSoft: 'rgba(79,70,229,.10)',
+    brandBorder: 'rgba(79,70,229,.28)',
+    onBrand: '#ffffff',
 
-    success: '#3f7a4a', // --ok
-    successSoft: 'rgba(63,122,74,.10)',
-    successBorder: 'rgba(63,122,74,.28)',
+    success: '#059669',
+    successSoft: 'rgba(5,150,105,.10)',
+    successBorder: 'rgba(5,150,105,.28)',
 
-    warn: '#8a5a12', // --warn
-    warnSoft: 'rgba(138,90,18,.10)',
-    warnBorder: 'rgba(138,90,18,.28)',
+    warn: '#b45309',
+    warnSoft: 'rgba(217,119,6,.11)',
+    warnBorder: 'rgba(217,119,6,.30)',
 
-    danger: '#a83a34', // --err
-    dangerSoft: 'rgba(168,58,52,.08)',
-    dangerBorder: 'rgba(168,58,52,.26)',
+    danger: '#dc2626',
+    dangerSoft: 'rgba(220,38,38,.09)',
+    dangerBorder: 'rgba(220,38,38,.28)',
 
-    purple: '#6b4a7a',
-    purpleSoft: 'rgba(107,74,122,.09)',
-    purpleBorder: 'rgba(107,74,122,.26)',
+    purple: '#7c3aed',
+    purpleSoft: 'rgba(124,58,237,.10)',
+    purpleBorder: 'rgba(124,58,237,.28)',
 
-    folderBlueBg: '#e8edf3',
-    folderBlueFg: '#3d5a80',
-    folderPurpleBg: '#efe9f4',
-    folderPurpleFg: '#6b4a7a',
-    folderGreenBg: '#e6efe7',
-    folderGreenFg: '#3f7a4a',
-    folderOrangeBg: '#f7eedd',
-    folderOrangeFg: '#8a5a12',
+    folderBlueBg: '#eff6ff',
+    folderBlueFg: '#2563eb',
+    folderPurpleBg: '#f5f3ff',
+    folderPurpleFg: '#7c3aed',
+    folderGreenBg: '#ecfdf5',
+    folderGreenFg: '#059669',
+    folderOrangeBg: '#fffbeb',
+    folderOrangeFg: '#b45309',
 
-    shadow: '0 1px 0 rgba(23,21,15,.04)',
-    shadowLg: '0 20px 48px rgba(23,21,15,.14), 0 0 0 1px rgba(23,21,15,.10)',
-    modalShadow: '0 20px 48px rgba(23,21,15,.14), 0 0 0 1px rgba(23,21,15,.10)',
-    brandShadow: '0 1px 0 rgba(23,21,15,.18)',
-    focusRing: '0 0 0 3px rgba(154,86,25,.25)',
+    shadow: '0 1px 2px rgba(15,23,42,.05)',
+    shadowLg: '0 20px 50px rgba(15,23,42,.14), 0 0 0 1px rgba(15,23,42,.08)',
+    modalShadow: '0 24px 60px rgba(15,23,42,.16), 0 0 0 1px rgba(15,23,42,.08)',
+    brandShadow: '0 2px 8px rgba(79,70,229,.25)',
+    focusRing: '0 0 0 3px rgba(79,70,229,.24)',
 
-    overlay: 'rgba(23,21,15,.32)',
-    backdrop: 'rgba(23,21,15,.32)',
-    toastBg: '#17150f',
-    toastFg: '#f8f5ef',
-    toastErrorBg: '#fbe9e7',
-    toastErrorText: '#7a1f1a',
-    toastErrorBorder: '#a8625d',
+    overlay: 'rgba(15,23,42,.36)',
+    backdrop: 'rgba(15,23,42,.36)',
+    toastBg: '#0f172a',
+    toastFg: '#f8fafc',
+    toastErrorBg: '#fef2f2',
+    toastErrorText: '#991b1b',
+    toastErrorBorder: '#dc2626',
 
-    codeBg: '#f3efe6',
-    diffAddBg: 'rgba(63,122,74,.10)',
-    diffDelBg: 'rgba(168,58,52,.09)',
+    codeBg: '#f1f5f9',
+    diffAddBg: 'rgba(5,150,105,.10)',
+    diffDelBg: 'rgba(220,38,38,.09)',
 
-    termBg: '#141310',
-    termBorder: '#26231d',
-    termText: '#e8e6e1',
-    termMuted: '#9a958a',
-    termBar: '#9a958a',
-    termGutter: '#8b877f',
-    termUser: '#d8c39a',
-    termTool: '#9dc2a2',
-    termWarn: '#d9a93f',
-    termError: '#e0776f',
+    termBg: '#0f172a',
+    termBorder: '#1e293b',
+    termText: '#e2e8f0',
+    termMuted: '#94a3b8',
+    termBar: '#94a3b8',
+    termGutter: '#94a3b8',
+    termUser: '#a5b4fc',
+    termTool: '#6ee7b7',
+    termWarn: '#fbbf24',
+    termError: '#f87171',
 
-    meterFrom: '#9a5619',
-    meterTo: '#3f7a4a',
+    meterFrom: '#4f46e5',
+    meterTo: '#10b981',
 
     selectArrow:
-      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%236b6659\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
+      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23475569\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
   },
   dark: {
-    bg: '#0b0b0c', // paper
-    surface: '#0b0b0c',
-    surface2: '#121214',
-    surface3: '#17171a',
-    treeBg: '#070708', // shell: rail + terminal
-    elevated: '#131315',
-    hover: 'rgba(242,240,236,.05)',
-    active: 'rgba(242,240,236,.085)',
+    bg: '#090b10',
+    surface: '#0d1017',
+    surface2: '#131822',
+    surface3: '#1a2030',
+    treeBg: '#0b0e14',
+    elevated: '#151b28',
+    hover: 'rgba(226,232,240,.055)',
+    active: 'rgba(129,140,248,.13)',
 
-    border: 'rgba(242,240,236,.11)',
-    borderSoft: 'rgba(242,240,236,.06)',
-    borderStrong: 'rgba(242,240,236,.20)',
-    specular: 'inset 0 1px 0 rgba(242,240,236,.045)',
+    border: 'rgba(148,163,184,.14)',
+    borderSoft: 'rgba(148,163,184,.08)',
+    borderStrong: 'rgba(148,163,184,.26)',
+    specular: 'inset 0 1px 0 rgba(255,255,255,.06)',
 
-    text: '#f2f0ec',
-    text2: '#a9a59d',
-    text3: '#8b877f', // 5.00:1 on surface-3, 5.19:1 on elevated — metadata AA
+    text: '#f1f5f9',
+    text2: '#cbd5e1',
+    text3: '#94a3b8',
 
-    brand: '#e0a256', // copper
-    brandStrong: '#eab877',
-    brandSolid: '#f2f0ec',
-    brandSolidHover: '#ffffff',
-    brandSoft: 'rgba(224,162,86,.12)',
-    brandBorder: 'rgba(224,162,86,.30)',
-    onBrand: '#0b0b0c',
+    brand: '#818cf8',
+    brandStrong: '#a5b4fc',
+    brandSolid: '#6366f1',
+    brandSolidHover: '#4f46e5',
+    brandSoft: 'rgba(129,140,248,.14)',
+    brandBorder: 'rgba(129,140,248,.34)',
+    onBrand: '#ffffff',
 
-    success: '#8fbf94',
-    successSoft: 'rgba(143,191,148,.12)',
-    successBorder: 'rgba(143,191,148,.28)',
+    success: '#34d399',
+    successSoft: 'rgba(52,211,153,.13)',
+    successBorder: 'rgba(52,211,153,.30)',
 
-    warn: '#d9a93f',
-    warnSoft: 'rgba(217,169,63,.12)',
-    warnBorder: 'rgba(217,169,63,.28)',
+    warn: '#fbbf24',
+    warnSoft: 'rgba(251,191,36,.13)',
+    warnBorder: 'rgba(251,191,36,.30)',
 
-    danger: '#e0776f',
-    dangerSoft: 'rgba(224,119,111,.12)',
-    dangerBorder: 'rgba(224,119,111,.28)',
+    danger: '#f87171',
+    dangerSoft: 'rgba(248,113,113,.13)',
+    dangerBorder: 'rgba(248,113,113,.30)',
 
-    purple: '#bfa8d0',
-    purpleSoft: 'rgba(191,168,208,.12)',
-    purpleBorder: 'rgba(191,168,208,.28)',
+    purple: '#c084fc',
+    purpleSoft: 'rgba(192,132,252,.13)',
+    purpleBorder: 'rgba(192,132,252,.30)',
 
-    folderBlueBg: '#1a1e26',
-    folderBlueFg: '#9fb3d1',
-    folderPurpleBg: '#221c2a',
-    folderPurpleFg: '#bfa8d0',
-    folderGreenBg: '#182420',
-    folderGreenFg: '#9dc2a2',
-    folderOrangeBg: '#2a2418',
-    folderOrangeFg: '#dfb277',
+    folderBlueBg: '#172554',
+    folderBlueFg: '#93c5fd',
+    folderPurpleBg: '#2e1065',
+    folderPurpleFg: '#d8b4fe',
+    folderGreenBg: '#064e3b',
+    folderGreenFg: '#6ee7b7',
+    folderOrangeBg: '#451a03',
+    folderOrangeFg: '#fcd34d',
 
-    shadow: '0 1px 0 rgba(0,0,0,.5)',
-    shadowLg: '0 24px 64px rgba(0,0,0,.62), 0 0 0 1px rgba(242,240,236,.09)',
-    modalShadow: '0 24px 64px rgba(0,0,0,.62), 0 0 0 1px rgba(242,240,236,.09)',
-    brandShadow: '0 1px 0 rgba(0,0,0,.4)',
-    focusRing: '0 0 0 3px rgba(224,162,86,.28)',
+    shadow: '0 2px 6px rgba(0,0,0,.45)',
+    shadowLg: '0 24px 64px rgba(0,0,0,.68), 0 0 0 1px rgba(148,163,184,.12)',
+    modalShadow: '0 24px 64px rgba(0,0,0,.72), 0 0 0 1px rgba(148,163,184,.14)',
+    brandShadow: '0 2px 10px rgba(99,102,241,.35)',
+    focusRing: '0 0 0 3px rgba(129,140,248,.32)',
 
-    overlay: 'rgba(4,4,5,.74)',
-    backdrop: 'rgba(4,4,5,.74)',
-    toastBg: '#f2f0ec',
-    toastFg: '#0b0b0c',
-    toastErrorBg: '#2a1413',
-    toastErrorText: '#ffd9d5',
-    toastErrorBorder: '#a8544e',
+    overlay: 'rgba(2,6,23,.72)',
+    backdrop: 'rgba(2,6,23,.72)',
+    toastBg: '#1e293b',
+    toastFg: '#f8fafc',
+    toastErrorBg: '#2c1215',
+    toastErrorText: '#fca5a5',
+    toastErrorBorder: '#ef4444',
 
-    codeBg: '#070708',
-    diffAddBg: 'rgba(143,191,148,.12)',
-    diffDelBg: 'rgba(224,119,111,.12)',
+    codeBg: '#07090d',
+    diffAddBg: 'rgba(52,211,153,.13)',
+    diffDelBg: 'rgba(248,113,113,.13)',
 
-    termBg: '#070708',
-    termBorder: '#1c1c1e',
-    termText: '#e8e6e1',
-    termMuted: '#8b877f',
-    termBar: '#8b877f',
-    termGutter: '#8b877f',
-    termUser: '#d8c39a',
-    termTool: '#9dc2a2',
-    termWarn: '#d9a93f',
-    termError: '#e0776f',
+    termBg: '#07090d',
+    termBorder: '#1e293b',
+    termText: '#e2e8f0',
+    termMuted: '#94a3b8',
+    termBar: '#94a3b8',
+    termGutter: '#94a3b8',
+    termUser: '#a5b4fc',
+    termTool: '#6ee7b7',
+    termWarn: '#fbbf24',
+    termError: '#f87171',
 
-    meterFrom: '#e0a256',
-    meterTo: '#8fbf94',
+    meterFrom: '#818cf8',
+    meterTo: '#34d399',
 
     selectArrow:
-      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%238b877f\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
+      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2394a3b8\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
   },
 }
 
