@@ -31,6 +31,9 @@ import {
 import { deriveActionGate } from './action-gate'
 import { dueStateOf } from '../task-meta'
 import { ConfirmDialog, StashDiffModal, type ConfirmState, type StashViewState } from './board/dialogs'
+import { CommandBar, type BoardViewMode } from './board/command-bar'
+import { CommandPalette } from './board/command-palette'
+import { KanbanBoard } from './board/kanban'
 import { useBoardData } from './board/use-board-data'
 import { useBoardActions } from './board/use-board-actions'
 import {
@@ -61,6 +64,7 @@ import { compareTaskOrder } from '../task-meta'
 import { dependencyStatus, isDependencyDone, isSameProject } from '../task-deps'
 
 const THEME_KEY = 'dshw-board:theme'
+const VIEW_MODE_KEY = 'dshw-board:view-mode'
 let boardStyleEl: HTMLStyleElement | null = null
 let boardStyleRefs = 0
 
@@ -127,6 +131,18 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const [toast, setToast] = React.useState(null as { message: string; error?: boolean } | null)
   const [notice, setNotice] = React.useState(null as { message: string } | null)
   const [narrow, setNarrow] = React.useState(false)
+  const [paletteOpen, setPaletteOpen] = React.useState(false)
+  const [viewMode, setViewModeState] = React.useState(() => {
+    try {
+      return localStorage.getItem(VIEW_MODE_KEY) === 'kanban' ? ('kanban' as BoardViewMode) : ('split' as BoardViewMode)
+    } catch {
+      return 'split' as BoardViewMode
+    }
+  })
+  const setViewMode = (next: BoardViewMode) => {
+    setViewModeState(next)
+    try { localStorage.setItem(VIEW_MODE_KEY, next) } catch { /* noop */ }
+  }
   const [theme, setTheme] = React.useState(() => {
     let stored = ''
     try { stored = localStorage.getItem(THEME_KEY) || '' } catch { /* storage may be disabled */ }
@@ -328,7 +344,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (publishOpen || addOpen || confirm || stashView) {
+      if (publishOpen || addOpen || confirm || stashView || paletteOpen) {
         // Every overlay owns its own Escape/focus lifecycle (shared dialog
         // hook or the host modal), so the board must not close them twice.
         return
@@ -338,9 +354,15 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       // Do not steal keys from the host's chat composer or any other widget.
       if (root && active && active !== document.body && !root.contains(active)) return
       const typing = active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable)
-      if (!typing && (e.key === '/' || ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k'))) {
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') {
         e.preventDefault()
-        if (searchRef.current) searchRef.current.focus()
+        setPaletteOpen(true)
+        return
+      }
+      if (!typing && e.key === '/') {
+        e.preventDefault()
+        if (viewMode === 'kanban') setPaletteOpen(true)
+        else if (searchRef.current) searchRef.current.focus()
         return
       }
       if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); openPublish(); return }
@@ -354,7 +376,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [query, publishOpen, addOpen, confirm, stashView, busy, selectedProjectId, views, narrow, railHidden, inspectorHidden, selectedTaskId])
+  }, [query, publishOpen, addOpen, confirm, stashView, paletteOpen, viewMode, busy, selectedProjectId, views, narrow, railHidden, inspectorHidden, selectedTaskId])
 
   const selectTask = (id: string, projectId?: string) => {
     const found = views.flatMap((v: ProjectView) => v.tasks).find((x: TaskView) => x.task.id === id)
@@ -362,6 +384,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     setSelectedTaskId(id)
     if (owner) setSelectedProjectId(owner)
     setTab('overview')
+    if (viewMode === 'kanban') setViewMode('split')
     if (narrow && !railHidden) {
       drawerReturn.current = null
       focusStage.current = true
@@ -610,12 +633,58 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     selectTask(tv.task.id, projectId)
   }
 
-  return h('div', { ref: rootRef, className: 'dshw-board', 'data-theme': theme },
-    h('div', {
-      className: 'dshwd-app'
-        + (railHidden ? ' dshwd-hide-left' : '')
-        + (inspectorHidden || !selectedTask ? ' dshwd-hide-right' : ''),
-    },
+  return h('div', { ref: rootRef, className: 'dshw-board dshwd-deck', 'data-theme': theme },
+    h(CommandBar, {
+      t,
+      views: shownViews,
+      selectedProjectId,
+      selectedTaskId,
+      viewMode,
+      theme,
+      railHidden,
+      inspectorHidden,
+      attentionTotal: counts.total,
+      onViewMode: setViewMode,
+      onSelectProject: (pid: string) => {
+        if (viewMode === 'kanban') {
+          setSelectedProjectId(selectedProjectId === pid ? '' : pid)
+        } else {
+          selectProject(pid)
+        }
+      },
+      onClearProject: () => {
+        setSelectedProjectId('')
+        setSelectedTaskId('')
+      },
+      onOpenPalette: () => setPaletteOpen(true),
+      onPublish: () => openPublish(selectedProjectId || undefined),
+      onAddProject: () => setAddOpen(true),
+      onToggleTheme: toggleTheme,
+      onToggleRail: () => toggleSide('rail'),
+      onToggleInspector: () => toggleSide('inspector'),
+    }),
+    viewMode === 'kanban'
+      ? h(KanbanBoard, {
+        t,
+        views: filtered,
+        selectedProjectId,
+        runningOf,
+        pendingOf,
+        attentionOf,
+        onSelectTask: selectTask,
+        onSelectProject: (pid: string) => {
+          setViewMode('split')
+          selectProject(pid)
+        },
+        onQuick: runQuick,
+        onPinTask: actions.runPin,
+        onPublish: (pid?: string) => openPublish(pid),
+      })
+      : h('div', {
+        className: 'dshwd-app'
+          + (railHidden ? ' dshwd-hide-left' : '')
+          + (inspectorHidden || !selectedTask ? ' dshwd-hide-right' : ''),
+      },
       h(Rail, {
         t,
         views: filtered,
@@ -871,6 +940,28 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           .finally(() => setBusy(''))
       },
     }) : null,
+
+    paletteOpen
+      ? h(CommandPalette, {
+        t,
+        views: shownViews,
+        viewMode,
+        theme,
+        showArchived,
+        runningOf,
+        onClose: () => setPaletteOpen(false),
+        onSelectTask: selectTask,
+        onSelectProject: (pid: string) => {
+          setViewMode('split')
+          selectProject(pid)
+        },
+        onPublish: () => openPublish(selectedProjectId || undefined),
+        onAddProject: () => setAddOpen(true),
+        onViewMode: setViewMode,
+        onToggleTheme: toggleTheme,
+        onToggleArchived: toggleArchived,
+      })
+      : null,
 
     toast ? h('div', { className: 'dshwd-toast dshwd-show' + (toast.error ? ' dshwd-error' : ''), role: toast.error ? 'alert' : 'status' }, toast.message) : null)
 }

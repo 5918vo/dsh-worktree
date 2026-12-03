@@ -10,6 +10,32 @@ import { Diff } from './diff'
 
 export type { BoardTab, StageProps }
 
+function LifecycleStepper(props: { t: any; statusKey: string }) {
+  const { t, statusKey } = props
+  const steps = [
+    { key: 'ready', label: t.ready },
+    { key: 'developing', label: t.developing },
+    { key: 'review', label: t.review },
+    { key: 'merged', label: t.merged },
+    { key: 'cleaned', label: t.cleaned },
+  ]
+  const rankMap: Record<string, number> = { ready: 0, developing: 1, reviewing: 2, review: 2, merged: 3, cleaned: 4, broken: 1 }
+  const currentIdx = rankMap[statusKey] ?? 0
+  return h(
+    'ol',
+    { className: 'dshwd-stepper', 'aria-label': t.taskLifecycle },
+    steps.map((step, i) => {
+      const state = i < currentIdx ? 'done' : i === currentIdx ? (statusKey === 'broken' ? 'err' : 'active') : 'todo'
+      return h(
+        'li',
+        { key: step.key, className: 'dshwd-step-node dshwd-step-node--' + state },
+        h('span', { className: 'dshwd-step-pip', 'aria-hidden': 'true' }, state === 'done' ? '✓' : String(i + 1)),
+        h('span', { className: 'dshwd-step-text' }, step.label),
+      )
+    }),
+  )
+}
+
 export function Stage(props: StageProps) {
   const { t, taskView, ctas } = props
   const task = taskView.task
@@ -185,6 +211,8 @@ export function Stage(props: StageProps) {
           actionButton(t, ctas.primary.action, ctas.primary.label, props, true),
         ),
       ),
+
+      h(LifecycleStepper, { t, statusKey: status.key }),
 
       h(
         'nav',
