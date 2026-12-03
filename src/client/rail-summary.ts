@@ -10,7 +10,6 @@
  * Everything here is a pure function over plain data so the ranking can be
  * tested without rendering: `Rail` only turns the result into `h()` calls.
  */
-import { fill } from './markdown'
 import { pendingLabel, postMergeLabel } from './status'
 
 export type RailTone = '' | 'weak' | 'accent' | 'warn' | 'err' | 'ok' | 'tag'
@@ -27,7 +26,6 @@ export interface RailSignal {
 export interface RailAlertSource {
   primaryAlert?: string | null
   extraAlerts?: Array<string | null | undefined>
-  stalledDays?: number
 }
 
 export interface RailCriteria {
@@ -47,15 +45,9 @@ export interface RailSignalsInput {
   health: { kind: string; message?: string } | null
   running: boolean
   attention: RailAlertSource
-  deps: { blocked: boolean; open: Array<{ title: string }> } | null
-  due: { kind: string; days: number } | null
   /** Acceptance progress; only consulted while the task waits for review. */
   criteria: RailCriteria
-  /** Points estimate, or null when unset. Reported as static metadata. */
-  estimate: number | null
   tags: string[] | null | undefined
-  /** Manual timer start clock (`hh:mm`), '' when not timing. */
-  timerClock: string
   postMergeAhead: number
   priority: string | null | undefined
 }
@@ -80,36 +72,28 @@ export const SIGNAL_RANK: Record<string, number> = {
   recovery: 10,
   broken: 12,
   'post-merge': 20,
-  overdue: 22,
   session: 30,
-  deps: 40,
-  'due-today': 42,
-  'due-soon': 44,
-  stalled: 46,
   criteria: 50,
-  timer: 55,
   'priority-high': 60,
 }
 
 /** Static metadata: reachable in the stage meta block, never an alarm. */
-export const STATIC_METADATA = ['tags', 'estimate', 'priority-low'] as const
+export const STATIC_METADATA = ['tags', 'priority-low'] as const
 
 /** Icon for a signal, so the popover does not rely on colour alone. */
 export function signalIcon(kind: string): string {
   if (kind === 'criteria') return 'checkCircle'
-  if (kind === 'timer') return 'clock'
   if (kind === 'priority-high') return 'arrowUp'
   if ((STATIC_METADATA as readonly string[]).includes(kind)) return 'circle'
   return 'alert'
 }
 
 /** Alert copy shared by the row alarm and the "more states" popover. */
-export function alertText(t: any, kind: string, pendingKind: string, health: { kind: string } | null, stalledDays?: number): string {
+export function alertText(t: any, kind: string, pendingKind: string, health: { kind: string } | null): string {
   switch (kind) {
     case 'recovery': return t.attentionRecovery
     case 'pending': return pendingLabel(t, pendingKind)
     case 'broken': return t.attentionBroken
-    case 'stalled': return String(t.attentionStalledDays).replace('{n}', String(stalledDays || 0))
     case 'session':
       if (!health) return t.sessionIdle
       return health.kind === 'interrupted' ? t.sessionInterrupted : t.sessionError
@@ -150,28 +134,14 @@ export function railSignals(input: RailSignalsInput): RailSignal[] {
     if (kind === 'post-merge') continue // derived below from the live snapshot
     push({
       kind,
-      label: alertText(t, kind, input.pendingKind, input.health, input.attention.stalledDays),
+      label: alertText(t, kind, input.pendingKind, input.health),
       tone: alertTone(kind),
-      title: alertText(t, kind, input.pendingKind, input.health, input.attention.stalledDays),
+      title: alertText(t, kind, input.pendingKind, input.health),
     })
   }
 
   if (input.postMergeAhead > 0) {
     push({ kind: 'post-merge', label: postMergeLabel(t, input.postMergeAhead), tone: 'warn', title: postMergeLabel(t, input.postMergeAhead) })
-  }
-
-  const due = input.due
-  if (due && due.kind === 'overdue') {
-    push({ kind: 'overdue', label: String(t.taskDueOverdue).replace('{n}', String(due.days)), tone: 'err', title: t.taskDueHint })
-  } else if (due && due.kind === 'today') {
-    push({ kind: 'due-today', label: t.taskDueToday, tone: 'warn', title: t.taskDueHint })
-  } else if (due && due.kind === 'soon') {
-    push({ kind: 'due-soon', label: String(t.taskDueSoon).replace('{n}', String(due.days)), tone: 'warn', title: t.taskDueHint })
-  }
-
-  if (input.deps && input.deps.blocked && input.deps.open.length > 0) {
-    const titles = input.deps.open.map((item) => item.title).join(', ')
-    push({ kind: 'deps', label: fill(t.taskDepsBlocked, { n: input.deps.open.length }), tone: 'warn', title: titles })
   }
 
   // Acceptance progress is an alarm only while the task waits for review: that
@@ -183,10 +153,6 @@ export function railSignals(input: RailSignalsInput): RailSignal[] {
     push({ kind: 'criteria', label, tone: 'warn', title: t.acceptanceCriteria })
   }
 
-  if (input.timerClock) {
-    push({ kind: 'timer', label: t.taskWorkTiming, tone: 'accent', title: fill(t.taskWorkTimingHint, { time: input.timerClock }) })
-  }
-
   if (input.priority === 'high') {
     push({ kind: 'priority-high', label: t.priorityHigh, tone: 'warn', title: t.priorityHigh })
   }
@@ -194,9 +160,6 @@ export function railSignals(input: RailSignalsInput): RailSignal[] {
   const tags: string[] = (Array.isArray(input.tags) ? input.tags : []).filter((tag) => Boolean(tag && tag.trim()))
   if (tags.length) {
     push({ kind: 'tags', label: tags.slice(0, 2).map((tag) => '#' + tag).join(' '), tone: 'tag', title: tags.join(', ') })
-  }
-  if (input.estimate != null) {
-    push({ kind: 'estimate', label: fill(t.taskEstimatePoints, { n: input.estimate }), tone: '', title: t.taskEstimate })
   }
   if (input.priority === 'low') {
     push({ kind: 'priority-low', label: t.priorityLow, tone: 'weak', title: t.priorityLow })

@@ -433,7 +433,7 @@ test('compareTaskOrder is the single order used by the board', () => {
 })
 
 test('BOARD_FILTERS covers every attention category exactly once', () => {
-  const categories = ['pending', 'review', 'recovery', 'broken', 'stalled', 'overdue']
+  const categories = ['pending', 'review', 'recovery', 'broken']
   assert.equal(BOARD_FILTERS[0], 'all')
   assert.equal(new Set(BOARD_FILTERS).size, BOARD_FILTERS.length)
   for (const category of categories) assert.ok(BOARD_FILTERS.includes(category as any), category)

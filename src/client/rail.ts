@@ -1,11 +1,9 @@
 import { React, h } from './ui'
 import { Icon } from './primitives'
-import { pad2, relTime, taskStamp } from './format'
+import { relTime, taskStamp } from './format'
 import { railStatsText } from './model'
 import type { ProjectView, TaskView } from '../models'
 import { boardBranch, boardStat, boardStatTitle, boardStatus, boardStatusLabel, criteria, criteriaProgress, type BoardFilter, type BoardTheme } from './model'
-import { dueStateOf, parseEstimate } from '../task-meta'
-import { isWorkTiming } from '../task-timer'
 import { useDialogFocus } from './dialog-focus'
 import type { SavedView } from './saved-views'
 import { AttentionFilter } from './attention-filter'
@@ -13,7 +11,6 @@ import { AttentionSummaryBar } from './attention-summary'
 import { quickActionKey, type QuickAction, type SessionHealth, type TaskAttention } from './task-attention'
 import { environmentWarnings, type EnvironmentInfo } from './environment'
 import { railRowSignals, signalIcon, type RailSignal } from './rail-summary'
-import type { DependencyStatus } from '../task-deps'
 
 export type RailEmptyKind = '' | 'search' | 'tag' | 'filter' | 'no-projects' | 'no-tasks'
 
@@ -36,8 +33,6 @@ export interface RailProps {
   pendingOf: (task: any) => string
   healthOf: (task: any) => SessionHealth | null
   attentionOf: (view: TaskView) => TaskAttention
-  /** Prerequisite state of a task; omitted hides the "waiting on" chip. */
-  depsOf?: (task: any) => DependencyStatus
   counts: Record<string, number>
   attentionTotal: number
   attentionStale: boolean
@@ -384,13 +379,9 @@ function taskRow(
   const quick = attention.quickAction
 
   // One alarm per row: the most urgent signal wins the second chip and every
-  // other one waits in "more states". Static metadata (tags, estimate, a plain
-  // priority, a far-off deadline) is not an alarm and lives in the stage meta
-  // block; structured search still finds tasks by tag and priority.
-  const estimate = parseEstimate(task.estimate)
-  const deps = props.depsOf ? props.depsOf(task) : null
-  const due = dueStateOf(task.dueAt)
-  const startedAt = isWorkTiming(task) ? new Date(Number(task.workStartedAt)) : null
+  // other one waits in "more states". Static metadata (tags, a plain priority)
+  // is not an alarm and lives in the stage meta block; structured search still
+  // finds tasks by tag and priority.
   const signals = railRowSignals({
     t,
     statusLabel: boardStatusLabel(t, status),
@@ -400,11 +391,7 @@ function taskRow(
     health,
     running,
     attention,
-    deps,
-    due,
     criteria: criteriaProgress(criteria(task, tv.snapshot.status)),
-    estimate: estimate.ok && estimate.value != null ? estimate.value : null,
-    timerClock: startedAt ? pad2(startedAt.getHours()) + ':' + pad2(startedAt.getMinutes()) : '',
     postMergeAhead: Number((tv.snapshot && tv.snapshot.postMergeAhead) || 0),
     tags: task.tags,
     priority: task.priority,

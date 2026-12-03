@@ -112,7 +112,7 @@ test('sanitizeSavedViews drops bad entries, dedupes ids, sorts and caps', () => 
 })
 
 test('parse and serialize round-trip, and broken JSON reads as no views', () => {
-  const views = [view({ id: 'a', name: 'A', createdAt: 1 }), view({ id: 'b', name: 'B', createdAt: 2, filter: 'overdue' as any })]
+  const views = [view({ id: 'a', name: 'A', createdAt: 1 }), view({ id: 'b', name: 'B', createdAt: 2, filter: 'pending' as any })]
   assert.deepEqual(parseSavedViews(serializeSavedViews(views)), views)
   assert.deepEqual(parseSavedViews(''), [])
   assert.deepEqual(parseSavedViews(null), [])
@@ -145,11 +145,11 @@ test('upsertSavedView adds, replaces by id, and updates a matching name in place
   assert.equal(byId[0].query, 'x')
 
   // Same name ignoring case and surrounding whitespace: keep id and createdAt.
-  const byName = upsertSavedView(list, view({ id: 'fresh', name: '  alpha  ', createdAt: 99, filter: 'overdue' as any }))
+  const byName = upsertSavedView(list, view({ id: 'fresh', name: '  alpha  ', createdAt: 99, filter: 'pending' as any }))
   assert.deepEqual(byName.map((item) => item.id), ['a', 'b'])
   assert.equal(byName[0].name, 'alpha')
   assert.equal(byName[0].createdAt, 1)
-  assert.equal(byName[0].filter, 'overdue')
+  assert.equal(byName[0].filter, 'pending')
 
   const capped = upsertSavedView(
     Array.from({ length: SAVED_VIEW_LIMIT }, (_, index) => view({ id: 'id' + index, name: 'n' + index, createdAt: index })),

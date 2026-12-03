@@ -1,6 +1,6 @@
 /** Domain models for the worktree task plugin. */
 
-import type { TaskEstimate, TaskPriority } from './task-meta.js'
+import type { TaskPriority } from './task-meta.js'
 
 export interface WorktreeConfig {
   /**
@@ -109,16 +109,6 @@ export interface WorktreeTask {
   priority?: TaskPriority
   /** Handover / acceptance notes shown in the detail view and reports. */
   notes?: string
-  /** Optional prerequisite tasks (same project, at most 8) — display only. */
-  dependsOn?: string[]
-  /** Optional deadline as local calendar midnight (ms); absent means none. */
-  dueAt?: number
-  /** Optional relative size (1/2/3/5/8 points); absent means unestimated. */
-  estimate?: TaskEstimate
-  /** Accumulated hand-timed work (ms); 0 or absent means no completed stretch yet. */
-  workMs?: number
-  /** Start of the currently running timer (ms); absent means the timer is idle. */
-  workStartedAt?: number
   /** Optional per-task acceptance criteria (one trimmed line per item). */
   acceptanceCriteria?: string[]
   /** Verified criterion texts; intersected with acceptanceCriteria for display. */
