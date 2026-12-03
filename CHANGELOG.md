@@ -2,6 +2,15 @@
 
 本文件记录 `@5318vo/dsh-worktree` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.1.0] - 2026-12-03 · Command Deck 全新交互与双视图工作台
+
+### 新增与重构
+
+- 全局顶部命令栏（CommandBar）：集成品牌标识、项目快捷切换胶囊、全局命令搜索触发器、`工作台 / 看板` 双视图切换、快速发布、主题切换与检视器开关。
+- 全局命令面板（`Ctrl/Cmd+K` Command Palette）：支持键盘 `↑ / ↓ / Enter / Esc` 模糊检索任意任务、分支、项目并一键触发高频命令。
+- 四列看板视图（Kanban Mission Board）：按 `待开始 / 开发中与验收中 / 待验收合并 / 已合并` 四列展示全部任务卡片，支持置顶、快捷操作与一键跳转详情，视图模式自动持久化。
+- 任务工作台（Stage）交互升级：新增 5 阶段可视化生命周期进度条（Lifecycle Stepper）、宽屏双栏 Bento 概览网格、验收清单进度条，以及代码变更页左侧文件快速跳转导航栏。
+
 ## [2.0.0] - 2026-12-03 · 架构全量模块化与 Orbital Studio 前端重构
 
 ### 前端 UI 重构（Orbital Studio）

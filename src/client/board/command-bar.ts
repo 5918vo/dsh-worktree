@@ -59,7 +59,7 @@ export function CommandBar(props: CommandBarProps) {
         { className: 'dshwd-cmd-brand' },
         h('span', { className: 'dshwd-logo-mark' }, 'W'),
         h('span', { className: 'dshwd-cmd-brand-name' }, 'Worktree'),
-        h('span', { className: 'dshwd-cmd-ver dshwd-mono' }, '2.0'),
+        h('span', { className: 'dshwd-cmd-ver dshwd-mono' }, '2.1'),
       ),
       h(
         'nav',
