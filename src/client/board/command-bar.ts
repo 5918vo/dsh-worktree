@@ -1,8 +1,8 @@
 import { h } from '../ui'
-import type { ProjectView } from '../../models'
-import type { BoardTheme } from '../model'
+import type { ProjectView, TaskView } from '../../models'
+import { boardStatus, type BoardTheme } from '../model'
 
-export type BoardViewMode = 'split' | 'kanban'
+export type BoardViewMode = 'topology' | 'focus' | 'matrix'
 
 export interface CommandBarProps {
   t: any
@@ -13,7 +13,7 @@ export interface CommandBarProps {
   theme: BoardTheme
   railHidden: boolean
   inspectorHidden: boolean
-  attentionTotal: number
+  runningOf: (task: any) => boolean
   onViewMode: (mode: BoardViewMode) => void
   onSelectProject: (projectId: string) => void
   onClearProject: () => void
@@ -26,21 +26,32 @@ export interface CommandBarProps {
 }
 
 /**
- * Global Command Deck top bar: brand mark, quick project pills,
- * Cmd/Ctrl+K command trigger, Split/Kanban mode toggle, and primary actions.
+ * Unified 44px Telemetry Top Bar (zero duplicate chrome):
+ * Brand LED + Project tabs + Live Fleet Pulse | [1 Topology | 2 Focus | 3 Matrix] | Cmd+K + Actions.
  */
 export function CommandBar(props: CommandBarProps) {
   const { t } = props
-  const totalTasks = props.views.reduce((sum, v) => sum + v.tasks.length, 0)
   const isZh = String(t.publish || '').includes('发布')
+
+  let totalTasks = 0
+  let runningCount = 0
+  let reviewCount = 0
+  for (const v of props.views) {
+    totalTasks += v.tasks.length
+    for (const tv of v.tasks as TaskView[]) {
+      const running = props.runningOf(tv.task)
+      if (running) runningCount += 1
+      if (boardStatus(tv.snapshot.status, running).key === 'review') reviewCount += 1
+    }
+  }
 
   return h(
     'header',
-    { className: 'dshwd-cmdbar', role: 'banner' },
+    { className: 'dshwd-tbar', role: 'banner' },
     h(
       'div',
-      { className: 'dshwd-cmdbar-left' },
-      props.viewMode === 'split'
+      { className: 'dshwd-tbar-left' },
+      props.viewMode === 'focus'
         ? h(
             'button',
             {
@@ -56,10 +67,9 @@ export function CommandBar(props: CommandBarProps) {
         : null,
       h(
         'div',
-        { className: 'dshwd-cmd-brand' },
-        h('span', { className: 'dshwd-logo-mark' }, 'W'),
-        h('span', { className: 'dshwd-cmd-brand-name' }, 'Worktree'),
-        h('span', { className: 'dshwd-cmd-ver dshwd-mono' }, '2.1'),
+        { className: 'dshwd-brand' },
+        h('span', { className: 'dshwd-brand-led', 'aria-hidden': 'true' }),
+        h('span', null, 'WORKTREE'),
       ),
       h(
         'nav',
@@ -68,7 +78,7 @@ export function CommandBar(props: CommandBarProps) {
           'button',
           {
             type: 'button',
-            className: 'dshwd-proj-pill' + (!props.selectedProjectId && !props.selectedTaskId ? ' dshwd-on' : ''),
+            className: 'dshwd-proj-pill' + (!props.selectedProjectId ? ' dshwd-on' : ''),
             onClick: props.onClearProject,
           },
           h('span', null, t.all),
@@ -80,7 +90,7 @@ export function CommandBar(props: CommandBarProps) {
             {
               key: view.project.id,
               type: 'button',
-              className: 'dshwd-proj-pill' + (props.selectedProjectId === view.project.id && !props.selectedTaskId ? ' dshwd-on' : ''),
+              className: 'dshwd-proj-pill' + (props.selectedProjectId === view.project.id ? ' dshwd-on' : ''),
               title: view.project.repoPath,
               onClick: () => props.onSelectProject(view.project.id),
             },
@@ -89,51 +99,78 @@ export function CommandBar(props: CommandBarProps) {
           ),
         ),
       ),
+      runningCount > 0 || reviewCount > 0
+        ? h(
+            'span',
+            { className: 'dshwd-fleet-pulse dshwd-mono' },
+            runningCount > 0 ? h('span', { className: 'dshwd-pulse-dot', 'aria-hidden': 'true' }) : null,
+            h(
+              'span',
+              null,
+              [runningCount > 0 ? `${runningCount} RUN` : '', reviewCount > 0 ? `${reviewCount} REV` : ''].filter(Boolean).join(' · '),
+            ),
+          )
+        : null,
     ),
 
     h(
       'div',
-      { className: 'dshwd-cmdbar-center' },
+      { className: 'dshwd-tbar-center' },
       h(
-        'button',
-        {
-          type: 'button',
-          className: 'dshwd-cmd-trigger',
-          onClick: props.onOpenPalette,
-          title: t.boardSearch,
-        },
-        h('span', { className: 'dshwd-cmd-trigger-ico', 'aria-hidden': 'true' }, '⌕'),
-        h('span', { className: 'dshwd-cmd-trigger-text' }, isZh ? '搜索任务、项目或执行命令…' : 'Search tasks, projects or commands…'),
-        h('kbd', { className: 'dshwd-cmd-kbd dshwd-mono' }, '⌘K'),
+        'div',
+        { className: 'dshwd-lens-group', role: 'tablist', 'aria-label': isZh ? '工作区视角' : 'Workspace Lens' },
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': props.viewMode === 'topology' ? 'true' : 'false',
+            className: 'dshwd-lens-btn' + (props.viewMode === 'topology' ? ' dshwd-on' : ''),
+            onClick: () => props.onViewMode('topology'),
+          },
+          h('span', { className: 'dshwd-lens-k dshwd-mono' }, '1'),
+          h('span', null, isZh ? '分支拓扑' : 'Topology'),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': props.viewMode === 'focus' ? 'true' : 'false',
+            className: 'dshwd-lens-btn' + (props.viewMode === 'focus' ? ' dshwd-on' : ''),
+            onClick: () => props.onViewMode('focus'),
+          },
+          h('span', { className: 'dshwd-lens-k dshwd-mono' }, '2'),
+          h('span', null, isZh ? '双屏驾驶舱' : 'Focus'),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            role: 'tab',
+            'aria-selected': props.viewMode === 'matrix' ? 'true' : 'false',
+            className: 'dshwd-lens-btn' + (props.viewMode === 'matrix' ? ' dshwd-on' : ''),
+            onClick: () => props.onViewMode('matrix'),
+          },
+          h('span', { className: 'dshwd-lens-k dshwd-mono' }, '3'),
+          h('span', null, isZh ? '分诊矩阵' : 'Matrix'),
+        ),
       ),
     ),
 
     h(
       'div',
-      { className: 'dshwd-cmdbar-right' },
+      { className: 'dshwd-tbar-right' },
       h(
-        'div',
-        { className: 'dshwd-mode-switch', role: 'group', 'aria-label': isZh ? '视图模式' : 'View mode' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'dshwd-mode-btn' + (props.viewMode === 'split' ? ' dshwd-on' : ''),
-            'aria-pressed': props.viewMode === 'split' ? 'true' : 'false',
-            onClick: () => props.onViewMode('split'),
-          },
-          isZh ? '工作台' : 'Split',
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'dshwd-mode-btn' + (props.viewMode === 'kanban' ? ' dshwd-on' : ''),
-            'aria-pressed': props.viewMode === 'kanban' ? 'true' : 'false',
-            onClick: () => props.onViewMode('kanban'),
-          },
-          isZh ? '看板' : 'Board',
-        ),
+        'button',
+        {
+          type: 'button',
+          className: 'dshwd-cmd-pill',
+          onClick: props.onOpenPalette,
+          title: t.boardSearch,
+        },
+        h('span', { className: 'dshwd-mono' }, '⌘K'),
+        h('span', { className: 'dshwd-cmd-kbd dshwd-mono' }, isZh ? '命令' : 'CMD'),
       ),
       h(
         'button',
@@ -150,7 +187,7 @@ export function CommandBar(props: CommandBarProps) {
         'button',
         {
           type: 'button',
-          className: 'dshwd-btn dshwd-btn-cta dshwd-cmd-publish',
+          className: 'dshwd-btn dshwd-btn-cta',
           title: String(t.boardPublishShortcut),
           onClick: props.onPublish,
         },
@@ -168,7 +205,7 @@ export function CommandBar(props: CommandBarProps) {
         },
         props.theme === 'dark' ? '☀' : '☾',
       ),
-      props.viewMode === 'split' && props.selectedTaskId
+      props.viewMode === 'focus' && props.selectedTaskId
         ? h(
             'button',
             {

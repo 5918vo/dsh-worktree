@@ -81,6 +81,9 @@ export interface StageProps {
   /** Send a free-form prompt into this task's session. */
   onSendPrompt?: (text: string) => Promise<void>
   promptBusy?: boolean
+  /** Dual-pane cockpit: dock Live Agent stream alongside Overview. */
+  splitLive?: boolean
+  onToggleSplitLive?: () => void
 }
 
 export function tabButton(tab: BoardTab, label: string, props: StageProps) {

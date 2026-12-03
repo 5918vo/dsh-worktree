@@ -32,8 +32,8 @@ interface PaletteItem {
 }
 
 /**
- * Keyboard-first Command Palette (Ctrl/Cmd+K): jump to any task or project,
- * or run workspace commands without leaving the keyboard.
+ * Keyboard-first Command Palette (Ctrl/Cmd+K): jump to any task, project,
+ * workspace lens (Topology / Focus / Matrix), or run actions instantly.
  */
 export function CommandPalette(props: CommandPaletteProps) {
   const { t } = props
@@ -66,28 +66,45 @@ export function CommandPalette(props: CommandPaletteProps) {
         },
       },
       {
+        id: 'cmd:lens-topology',
+        group: actionsGroup,
+        title: isZh ? '切换到分支拓扑画布（Topology）' : 'Switch to Git Worktree Topology',
+        sub: '1',
+        badge: 'LENS',
+        run: () => {
+          props.onViewMode('topology')
+          props.onClose()
+        },
+      },
+      {
+        id: 'cmd:lens-focus',
+        group: actionsGroup,
+        title: isZh ? '切换到双屏驾驶舱（Focus）' : 'Switch to Focus Dual-Pane Cockpit',
+        sub: '2',
+        badge: 'LENS',
+        run: () => {
+          props.onViewMode('focus')
+          props.onClose()
+        },
+      },
+      {
+        id: 'cmd:lens-matrix',
+        group: actionsGroup,
+        title: isZh ? '切换到高速分诊矩阵（Matrix）' : 'Switch to Operations Matrix',
+        sub: '3',
+        badge: 'LENS',
+        run: () => {
+          props.onViewMode('matrix')
+          props.onClose()
+        },
+      },
+      {
         id: 'cmd:add-project',
         group: actionsGroup,
         title: t.addProject,
         run: () => {
           props.onClose()
           props.onAddProject()
-        },
-      },
-      {
-        id: 'cmd:view-mode',
-        group: actionsGroup,
-        title:
-          props.viewMode === 'split'
-            ? isZh
-              ? '切换到四列看板视图（Kanban）'
-              : 'Switch to Kanban Board View'
-            : isZh
-              ? '切换到分屏工作台视图（Split）'
-              : 'Switch to Split Workbench View',
-        run: () => {
-          props.onViewMode(props.viewMode === 'split' ? 'kanban' : 'split')
-          props.onClose()
         },
       },
       {

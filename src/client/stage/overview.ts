@@ -66,97 +66,89 @@ export function Overview(props: StageProps) {
 
   return h(
     'div',
-    { className: 'dshwd-bento-grid' },
+    { className: 'dshwd-measure' },
     h(
-      'div',
-      { className: 'dshwd-bento-main' },
+      'section',
+      { className: 'dshwd-block' },
+      h('div', { className: 'dshwd-block-label' }, t.taskDescription),
+      h('div', { className: 'dshwd-prose' }, props.taskView.task.description || '—'),
+    ),
+    h(
+      'section',
+      { className: 'dshwd-block' },
       h(
-        'section',
-        { className: 'dshwd-block' },
-        h('div', { className: 'dshwd-block-label' }, t.taskDescription),
-        h('div', { className: 'dshwd-prose' }, props.taskView.task.description || '—'),
-      ),
-      h(
-        'section',
-        { className: 'dshwd-block' },
-        h(
-          'div',
-          { className: 'dshwd-block-head' },
-          h('div', { className: 'dshwd-block-label' }, items.length ? `${t.acceptanceCriteria} · ${progressText}` : t.acceptanceCriteria),
-          props.onCopyReport || props.onDownloadReport
-            ? h(
-                'div',
-                { className: 'dshwd-block-actions' },
-                props.onCopyReport
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
-                        disabled: !!props.reportBusy,
-                        title: props.reportBusy ? t.working : t.reportCopy,
-                        onClick: props.onCopyReport,
-                      },
-                      t.reportCopy,
-                    )
-                  : null,
-                props.onDownloadReport
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
-                        disabled: !!props.reportBusy,
-                        title: props.reportBusy ? t.working : t.reportDownload,
-                        onClick: props.onDownloadReport,
-                      },
-                      t.reportDownload,
-                    )
-                  : null,
-              )
-            : null,
-        ),
-        items.length
+        'div',
+        { className: 'dshwd-block-head' },
+        h('div', { className: 'dshwd-block-label' }, items.length ? `${t.acceptanceCriteria} · ${progressText}` : t.acceptanceCriteria),
+        props.onCopyReport || props.onDownloadReport
           ? h(
               'div',
-              { className: 'dshwd-criteria-progress', role: 'progressbar', 'aria-valuenow': progressPct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
-              h('i', { style: { width: progressPct + '%' } }),
+              { className: 'dshwd-block-actions' },
+              props.onCopyReport
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+                      disabled: !!props.reportBusy,
+                      title: props.reportBusy ? t.working : t.reportCopy,
+                      onClick: props.onCopyReport,
+                    },
+                    t.reportCopy,
+                  )
+                : null,
+              props.onDownloadReport
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+                      disabled: !!props.reportBusy,
+                      title: props.reportBusy ? t.working : t.reportDownload,
+                      onClick: props.onDownloadReport,
+                    },
+                    t.reportDownload,
+                  )
+                : null,
             )
           : null,
-        items.length
-          ? h(
-              'div',
-              { className: 'dshwd-check-list' },
-              items.map((item, i) =>
-                toggle
-                  ? h(
-                      'label',
-                      { key: i, className: 'dshwd-check-item dshwd-check-toggle' + (item.checked ? ' dshwd-check-done' : '') },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: item.checked,
-                        disabled: !!props.criteriaBusy,
-                        onChange: () => toggle(item.text, !item.checked),
-                      }),
-                      h('span', null, item.text),
-                    )
-                  : h(
-                      'div',
-                      { key: i, className: 'dshwd-check-item dshwd-check-readonly' },
-                      h('span', { className: 'dshwd-check-box' + (item.checked ? '' : ' dshwd-todo'), 'aria-hidden': 'true' }, item.checked ? '✓' : ''),
-                      h('span', null, item.text),
-                    ),
-              ),
-            )
-          : h('div', { className: 'dshwd-hint' }, t.boardNoCriteria),
-        hint ? h('div', { className: 'dshwd-hint', style: { marginTop: '8px' } }, hint) : null,
       ),
+      items.length
+        ? h(
+            'div',
+            { className: 'dshwd-criteria-progress', role: 'progressbar', 'aria-valuenow': progressPct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
+            h('i', { style: { width: progressPct + '%' } }),
+          )
+        : null,
+      items.length
+        ? h(
+            'div',
+            { className: 'dshwd-check-list' },
+            items.map((item, i) =>
+              toggle
+                ? h(
+                    'label',
+                    { key: i, className: 'dshwd-check-item dshwd-check-toggle' + (item.checked ? ' dshwd-check-done' : '') },
+                    h('input', {
+                      type: 'checkbox',
+                      checked: item.checked,
+                      disabled: !!props.criteriaBusy,
+                      onChange: () => toggle(item.text, !item.checked),
+                    }),
+                    h('span', null, item.text),
+                  )
+                : h(
+                    'div',
+                    { key: i, className: 'dshwd-check-item dshwd-check-readonly' },
+                    h('span', { className: 'dshwd-check-box' + (item.checked ? '' : ' dshwd-todo'), 'aria-hidden': 'true' }, item.checked ? '✓' : ''),
+                    h('span', null, item.text),
+                  ),
+            ),
+          )
+        : h('div', { className: 'dshwd-hint' }, t.boardNoCriteria),
+      hint ? h('div', { className: 'dshwd-hint', style: { marginTop: '8px' } }, hint) : null,
     ),
-    h(
-      'div',
-      { className: 'dshwd-bento-side' },
-      h(TaskMetaSection, props),
-      h(TaskLifecycleSection, props),
-    ),
+    h(TaskMetaSection, props),
+    h(TaskLifecycleSection, props),
   )
 }

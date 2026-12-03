@@ -1,6 +1,6 @@
 import { h } from './ui'
 import type { TaskView } from '../models'
-import { mergeSummaryText, shortSha, taskMergeSummary, type MergeSummary } from './model'
+import { criteria, criteriaProgress, mergeSummaryText, shortSha, taskMergeSummary, type MergeSummary } from './model'
 import { displayPath, pathParts } from './format'
 import { readLive } from './live-session'
 import { SYNC_BUSY, manualSyncCommand, mergePreviewFiles, mergeRiskChip, previewFilesText, previewNoCheck, syncApplicable } from './review-surfaces'
@@ -60,7 +60,19 @@ export function Inspector(props: InspectorProps) {
   const hasStashes = Array.isArray(props.stashes) && props.stashes.length > 0
   const summary: MergeSummary = gateBlocked ? { key: 'blocked', tone: 'warn' } : taskMergeSummary(snap, task, preview, state.phase, error)
   const dotClass = summary.tone === 'err' ? 'dshwd-text-err' : summary.tone === 'warn' ? 'dshwd-text-warn' : summary.tone === 'ok' ? 'dshwd-text-ok' : 'dshwd-text-muted'
+  const ahead = Number(snap.worktree && snap.worktree.ahead) || 0
   const dirty = Number(snap.worktree && snap.worktree.dirtyCount) || 0
+  const cItems = criteria(task, snap.status)
+  const cProg = criteriaProgress(cItems)
+  const hasConflict = !!(preview && preview.conflict)
+  const isZh = String(t.publish || '').includes('发布')
+  const ledCell = (label: string, value: string, tone: 'pass' | 'warn' | 'err' | '') =>
+    h(
+      'div',
+      { className: 'dshwd-led-cell' + (tone ? ' dshwd-led-cell--' + tone : '') },
+      h('span', { className: 'dshwd-led-k' }, label),
+      h('span', { className: 'dshwd-led-v' }, value),
+    )
   // Merge-preview extras: one risk chip, the files it is about, and the
   // base-sync escape hatch. All live inside the merge-check section so the
   // panel never stacks two near-identical warnings.
@@ -122,6 +134,22 @@ export function Inspector(props: InspectorProps) {
       : null,
     h('section', { className: 'dshwd-insp-sec' },
       h('div', { className: 'dshwd-insp-title' }, t.mergeCheck, h('span', { className: dotClass }, '●')),
+      h(
+        'div',
+        { className: 'dshwd-led-matrix' },
+        ledCell(isZh ? '领先提交' : 'Ahead', merged ? 'MERGED' : `+${ahead}`, merged || ahead > 0 ? 'pass' : 'warn'),
+        ledCell(t.uncommitted, dirty === 0 ? 'CLEAN' : `${dirty} DIRTY`, dirty === 0 ? 'pass' : 'warn'),
+        ledCell(
+          t.acceptanceCriteria,
+          cItems.length ? `${cProg.checked}/${cProg.total}` : 'N/A',
+          cItems.length === 0 || cProg.missing === 0 ? 'pass' : 'warn',
+        ),
+        ledCell(
+          isZh ? '冲突干跑' : 'Dry-Run',
+          hasConflict ? 'CONFLICT' : preview && preview.checked ? 'CLEAR' : '—',
+          hasConflict ? 'err' : preview && preview.checked ? 'pass' : '',
+        ),
+      ),
       h('div', { style: { fontSize: '12px', color: summary.tone === 'err' ? 'var(--err)' : summary.tone === 'warn' ? 'var(--warn)' : 'var(--text-2)', lineHeight: '1.5' } },
         mergeSummaryText(t, summary)),
       h('div', { className: 'dshwd-kv', style: { marginTop: '8px' } },

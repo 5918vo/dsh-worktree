@@ -4,19 +4,19 @@
 
 ## 1. 设计背景
 
-本插件嵌入 the agent harness Web 的 `main` 和 `settings.section` slot，不是独立 Web 应用。前端采用 **Orbital Studio** 现代工作台设计语言，在宿主环境内以高辨识度的卡片层次与清晰的色彩语义呈现项目、任务、会话与 Git 验收全流程。
+本插件嵌入 the agent harness Web 的 `main` 和 `settings.section` slot，不是独立 Web 应用。前端采用 **Flight Deck · Editorial Monolith（极简纯黑酸柠）** 领域原生驾驶舱设计语言，抛弃通用 SaaS 卡片模板与重复工具栏，以高对比黑底电光酸柠（暗色 `#000000` / `#C6FF00`）与极简画廊白（亮色 `#FFFFFF` / `#09090B`）呈现多 Worktree 分支拓扑、双屏实时 Agent 驾驶舱与高速键盘任务分诊全流程。
 
 实现入口：
 
 - `src/client-entry.ts`：the agent harness 客户端模块注册入口。
 - `src/client.ts`：factory、locale 注册和 slot 接线。
 - `src/client/`：模块化前端架构：
-  - `src/client/board.ts` + `src/client/board/*`：三栏看板壳层、数据轮询、操作编排与确认弹窗。
-  - `src/client/rail/*`：左栏组件包（`index.ts`、`task-row.ts`、`save-view-dialog.ts`、`types.ts`）。
-  - `src/client/stage/*`：中央工作区组件包（`index.ts`、`overview.ts`、`meta.ts`、`work-row.ts`、`live.ts`、`diff.ts`、`types.ts`）。
+  - `src/client/board.ts` + `src/client/board/*`：驾驶舱壳层（`command-bar.ts`、`command-palette.ts`、`topology.ts`、`matrix.ts`、`use-board-data.ts`、`use-board-actions.ts`、`dialogs.ts`）。
+  - `src/client/rail/*`：零冗余精简左栏组件包（`index.ts`、`task-row.ts`、`save-view-dialog.ts`、`types.ts`）。
+  - `src/client/stage/*`：双屏聚焦驾驶舱组件包（`index.ts`、`overview.ts`、`meta.ts`、`work-row.ts`、`live.ts`、`diff.ts`、`types.ts`）。
   - `src/client/project-detail/*`：项目总览组件包（`index.ts`、`insights-card.ts`、`dep-graph-card.ts`、`risk-card.ts`）。
-  - `src/client/inspector.ts`：右栏状态与操作检视器。
-  - `src/client/styles/`：按领域拆分的样式模块（`workbench/{tokens,layout,stage,modals,analytics,responsive}`、`legacy/{shell,detail,forms,modals}`、`panel.ts`）。
+  - `src/client/inspector.ts`：右栏 4-LED Flight-Check 合并预检与生命周期检视器。
+  - `src/client/styles/`：按领域拆分的样式模块（`workbench/{tokens,layout,stage,command-deck,modals,analytics,responsive}`、`legacy/{shell,detail,forms,modals}`、`panel.ts`）。
   - `src/client/palette.ts`：明暗双主题单源色板（同时被 `WORKBENCH_CSS` 与 `PALETTE` 消费）。
 - 构建产物：`dist/client.js`。
 
@@ -55,42 +55,39 @@
 ## 3. 信息架构
 
 ```text
-Worktree（.dshwd-deck 全局命令台 + 双视图模式）
-├─ CommandBar（全局顶部命令栏，52px 磨砂玻璃）
-│  ├─ 品牌徽标 + 2.0 徽章 + 项目快捷切换胶囊（全部 / 各项目 + 任务数）
-│  ├─ 全局命令搜索触发器（Ctrl/Cmd+K 打开 CommandPalette）
-│  └─ 视图模式切换（工作台 Split / 看板 Kanban）+ 新增项目 + 发布任务 CTA + 主题切换 + 检视器开关
+Worktree（.dshwd-deck Flight Deck 驾驶舱 · 三透镜 + 零冗余顶栏）
+├─ Telemetry Top Bar（44px 统一遥测顶栏，消除左栏/中栏重复头部）
+│  ├─ 酸柠状态灯 + 品牌标识 + 项目切换胶囊（全部 / 各项目 + 任务数）+ 实时舰队脉冲（N RUN · M REV）
+│  ├─ 三透镜快捷键切换器（[1] 拓扑 Topology / [2] 聚焦 Focus（默认）/ [3] 矩阵 Matrix）
+│  └─ ⌘K 命令面板 + 发布任务主 CTA + 新增仓库 + 明暗主题切换 + 检视器开关
 ├─ CommandPalette（全局命令面板，Ctrl/Cmd+K 唤起，↑↓/Enter/Esc 键盘导航）
-│  ├─ 快捷命令（发布任务、添加项目、切换看板/分屏、切换明暗主题、切换归档）
+│  ├─ 快捷命令（发布任务、添加项目、切换三大透镜、切换明暗主题、切换归档）
 │  └─ 模糊搜索并直达任意任务或项目
-├─ 视图 A：KanbanBoard（四列任务看板：待开始 / 开发中与验收中 / 待验收合并 / 已合并）
-│  └─ 卡片支持项目跳转、置顶、状态/优先级/估算/截止/计时/标签展示、快捷操作与一键进入工作台详情
-└─ 视图 B：Split Workbench（.dshwd-app 三栏网格）
-   ├─ Rail（左栏，292px）
-   │  ├─ 命令式搜索框（/ 聚焦，Esc 清空）
-   │  ├─ 保存视图下拉 + 保存 / 删除视图
-   │  ├─ 标签筛选 + 状态过滤下拉 + 归档切换
-   │  ├─ 项目分组与圆角任务卡片（选中态 3px 左侧靛蓝条 + 悬浮快捷操作栏）
-   │  └─ 底部：仓库/任务计数 + 明暗主题切换
-   ├─ Stage（中栏，自适应）
-   │  ├─ 磨砂玻璃顶栏（50px）：折叠左栏 / 胶囊分支面包屑（项目 / 分支 → 基线）/ 折叠右栏
-   │  ├─ Hero 标题区 + 可视化生命周期进度条（Lifecycle Stepper：待开始 → 开发中 → 待验收 → 已合并 → 已清理）
-   │  ├─ 分段胶囊 Tab 切换器：概览 / 实时会话 / 代码改动（diff 文件数）
-   │  ├─ 概览（双栏 Bento 网格）：左栏任务描述 + 带可视化进度条的验收清单；右栏属性编辑器与工时计时 + 生命周期时间线
-   │  ├─ 实时会话：圆角控制台面板（步骤时间线 + Todo + 上下文压力条 + 快捷追问）
-   │  └─ 代码改动：左侧文件快速跳转导航栏 + 逐文件语法着色 diff 卡片
-   ├─ Inspector（右栏，304px，独立微卡片组）
-│  ├─ 合并预检结论、目标基线、任务 HEAD
-│  ├─ 技术信息：分支、会话 ID、worktree、路径
-│  └─ 生命周期：未提交改动、归档/取消归档、清理
+├─ 透镜 1：TopologyView（[1] Git Worktree 实时分支拓扑画布）
+│  └─ 点阵画布按仓库渲染基线主干（TRUNK · baseBranch）与 SVG 三次贝塞尔曲线分叉、提交节点珠、运行脉冲环与验收状态遥测，点击节点直达聚焦驾驶舱
+├─ 透镜 2：Focus Cockpit（[2] 默认双屏聚焦驾驶舱，.dshwd-app 三栏网格）
+│  ├─ Rail（精简左栏，268px，移除冗余品牌/按钮/底部栏）
+│  │  ├─ 单行搜索框（/ 聚焦，Esc 清空）+ 可折叠「筛选」抽屉（含激活计数角标：保存视图 / 注意力筛选 / 标签筛选 / 显示归档）
+│  │  └─ 项目分组与精密任务列表（选中态 2px 左侧电光酸柠条 + 悬浮快捷操作）
+│  ├─ Stage（中央双屏驾驶舱，自适应）
+│  │  ├─ 合并式 Hero 路由条（项目 / 分支 → 基线 + 实时工时秒表按钮 + 窄屏抽屉入口）+ 任务标题与主/次 CTA
+│  │  ├─ 1px 极简 5 段生命周期进度轨（待开始 → 开发中 → 待验收 → 已合并 → 已清理）
+│  │  ├─ 底划线式 Tab 切换器（概览 / 实时会话 / 代码改动）+ 「◫ 同屏监看实时流」按钮（快捷键 L，默认开启）
+│  │  ├─ 双屏模式（.dshwd-cockpit）：左半屏滚动阅读概览（任务描述 + 进度条验收清单 + 触感分段式优先级/规模按钮组 + 生命周期）；右半屏常驻 Live Agent 实时终端流与快捷追问输入框
+│  │  └─ 代码改动：左侧文件快速跳转导航栏 + 逐文件语法着色 diff 卡片
+│  └─ Inspector（右栏，296px，精密仪器面板）
+│     ├─ 4-LED Flight-Check 合并就绪矩阵（领先提交 / 未提交改动 / 验收标准 / 冲突干跑）+ 合并预检结论与同步基线
+│     ├─ 技术信息：分支、会话 ID、worktree、路径（一键复制）
+│     └─ 生命周期：未提交改动、归档/取消归档、清理、删除
+├─ 透镜 3：MatrixView（[3] 高速键盘任务分诊矩阵）
+│  └─ 单行高密度运维表格，原生支持 j / k / ↑ / ↓ 光标移动、Enter 切入聚焦驾驶舱、p 快捷置顶与行内快捷操作
+├─ Bottom Shortcut Telemetry Strip（24px 底部极简快捷键提示栏）
 ├─ 项目详情（选中项目、未选任务时占据 Stage）
 │  ├─ 概览统计与待处理提示
 │  ├─ 项目洞察（周期 / 吞吐 / 验收覆盖率 / 估算负载）
 │  ├─ 依赖关系图（分层 DAG + 按层列表）
 │  ├─ 风险雷达（高 / 中 / 低计数 + 前 5 项原因）
-│  ├─ 项目验收报告
-│  ├─ 项目设置
-│  └─ 删除项目
+│  ├─ 项目验收报告 / 项目设置 / 删除项目
 └─ 设置页（宿主 settings.section）
    ├─ 最近目录
    └─ 只读全局配置
@@ -100,13 +97,13 @@ Worktree（.dshwd-deck 全局命令台 + 双视图模式）
 
 ### 4.1 主布局
 
-看板根节点 `.dshwd-app` 使用 CSS Grid：
+聚焦驾驶舱根节点 `.dshwd-app` 使用 CSS Grid：
 
 ```css
-grid-template-columns: 292px minmax(0, 1fr) 304px;
+grid-template-columns: 268px minmax(0, 1fr) 296px;
 ```
 
-左栏 Rail、中栏 Stage、右栏 Inspector 各自独立滚动。折叠通过 `dshwd-hide-left` / `dshwd-hide-right` 把对应列宽置 `0`，并用 `grid-template-columns` 过渡动画；未选中任务时右栏自动收起。
+左栏 Rail、中栏 Stage（双屏模式下左右分屏独立滚动）、右栏 Inspector 各自独立滚动。折叠通过 `dshwd-hide-left` / `dshwd-hide-right` 把对应列宽置 `0`，并用 `grid-template-columns` 过渡动画；未选中任务时右栏自动收起。
 
 ### 4.2 容器断点
 
@@ -114,10 +111,11 @@ grid-template-columns: 292px minmax(0, 1fr) 304px;
 
 | 宽度 | 行为 |
 | --- | --- |
-| `> 980px` | 三栏；`292px / 自适应 / 304px` |
-| `≤ 980px` | 左栏收至 `248px`；右栏默认收起，展开时以 `300px` 覆盖式抽屉出现在顶栏下方 |
-| `≤ 720px` | 看板收为单栏：左栏与右栏都变成覆盖式抽屉（左抽屉最宽 `300px` 或 88% 容器宽，右抽屉占满容器宽），共用一层遮罩；`Esc`、点击遮罩或抽屉关闭按钮收起 |
-| 任意宽度 | 左右栏都可通过顶栏按钮折叠/展开，折叠状态不丢选中任务；窄屏同时只开一个抽屉 |
+| `> 1120px` | 三栏（`268px / 自适应 / 296px`）+ Stage 内部左右双屏（Overview + 常驻 Live Stream） |
+| `≤ 1120px` | Stage 内部双屏自动纵向堆叠；Diff 文件导航收至顶部；顶栏项目胶囊自动隐藏以保证核心遥测区空间 |
+| `≤ 980px` | 左栏收至 `240px`；右栏默认收起，展开时以 `296px` 覆盖式抽屉出现 |
+| `≤ 720px` | 看板收为单栏：左栏与右栏都变成覆盖式抽屉，共用一层遮罩；`Esc`、点击遮罩或抽屉关闭按钮收起 |
+| 任意宽度 | 左右栏均可通过顶栏或 `[` / `]` 快捷键折叠/展开，折叠状态不丢选中任务；窄屏同时只开一个抽屉 |
 
 项目详情与设置页沿用原 `dshw-scope` 的容器查询断点（双栏 → 单栏），`.dshw-scope` 自身也是容器，因此嵌入 Stage 后会按 Stage 宽度响应。
 
@@ -135,13 +133,13 @@ grid-template-columns: 292px minmax(0, 1fr) 304px;
 看板颜色集中在 `src/client/palette.ts` 定义，由 `src/client/styles/workbench/tokens.ts` 以 `.dshw-board` 作用域的 CSS 变量承载（`--text-3` 与错误 Toast 直接读 `PALETTE` / `TOAST_ERROR`，避免两处漂移）：
 
 ```css
-.dshw-board { --bg-canvas: #090b10; --bg-rail: #0b0e14; --bg-card: #10141d; --bg-elevated: #131822;
-             --text-1: #f1f5f9; --text-2: #cbd5e1; --text-3: #94a3b8;
-             --line: rgba(148,163,184,.13); --cta-bg: #6366f1;
-             --accent: #818cf8; --ok: #34d399; --warn: #fbbf24; --err: #f87171; }
-.dshw-board[data-theme="light"] { --bg-canvas: #f8fafc; --bg-rail: #f1f5f9; --bg-card: #ffffff;
-             --text-1: #0f172a; --text-2: #334155; --text-3: #475569;
-             --cta-bg: #4f46e5; --accent: #4f46e5; --ok: #059669; --warn: #b45309; --err: #dc2626; }
+.dshw-board { --bg-canvas: #000000; --bg-rail: #070709; --bg-card: #0c0c0f; --bg-elevated: #141418;
+             --text-1: #fafafa; --text-2: #b4b4c0; --text-3: #91919d;
+             --line: rgba(255,255,255,.10); --cta-bg: #c6ff00; --cta-fg: #000000;
+             --accent: #c6ff00; --ok: #00e676; --warn: #ffb300; --err: #ff4558; }
+.dshw-board[data-theme="light"] { --bg-canvas: #ffffff; --bg-rail: #f7f7f8; --bg-card: #ffffff;
+             --text-1: #09090b; --text-2: #3f3f46; --text-3: #52525b;
+             --cta-bg: #09090b; --cta-fg: #ffffff; --accent: #3f6212; --ok: #047857; --warn: #b45309; --err: #dc2626; }
 ```
 
 项目详情与设置页使用 `src/client/palette.ts` 的 `PALETTE.light` / `PALETTE.dark`，由 `paletteVars()` 生成 `--dshw-*`：
@@ -151,15 +149,15 @@ grid-template-columns: 292px minmax(0, 1fr) 304px;
 .dshw-dark .dshw-scope { --dshw-bg: ...; --dshw-surface: ...; }
 ```
 
-两套取值严格同步（深色为**深海石墨 + 电光靛蓝**，浅色为**瓷白画布 + 深靛蓝**）。
+两套取值严格同步（暗色为**纯黑画布 + 电光酸柠**，浅色为**极简画廊白 + 纯黑按钮 + 橄榄绿强调**）。
 
-`PANEL_CSS`（`src/client/styles/panel.ts`）是共享覆盖层，被追加到 `CSS` 与 `WORKBENCH_CSS` 末尾，统一约束两套 shell 的按钮圆角与高度、胶囊 chip、Bento 卡片容器、4 列 KPI 统计卡、弹窗壳层与焦点环。
+`PANEL_CSS`（`src/client/styles/panel.ts`）是共享覆盖层，被追加到 `CSS` 与 `WORKBENCH_CSS` 末尾，统一约束两套 shell 的锋利微倒角（`3px–6px`）精密几何、按钮高度、chip、卡片容器、弹窗壳层与焦点环。
 
 规则：
 
 - 看板换色改 `src/client/styles/workbench/tokens.ts`；项目详情/设置页换色改 `src/client/palette.ts`，两者保持同步。
-- 强调色（靛蓝）用于：运行态、主操作 CTA、选中卡片左侧指示条、分段 Tab 与焦点环；其余状态用翠绿（成功）、琥珀（待验收/警告）、珊瑚红（异常/危险）。
-- 文本三级色必须满足 WCAG AA（≥ 4.5:1），且要在**实际承载它的抬升面**上达标（rail `--bg-rail`、surface2、surface3、elevated）：深色 `#94a3b8`、浅色 `#475569`，由 `test/client-contrast.test.ts` 用真实色值防回归。
+- 强调色（暗色电光酸柠 `#c6ff00` / 亮色 `#3f6212` & `#09090b`）用于：运行态、主操作 CTA、选中任务左侧指示条、活动 Tab 底线与焦点环；其余状态用翠绿（成功）、琥珀（待验收/警告）、绯红（异常/危险）。
+- 文本三级色必须满足 WCAG AA（≥ 4.5:1），且要在**实际承载它的抬升面**上达标（rail `--bg-rail`、surface2、surface3、elevated）：深色 `#91919d`、浅色 `#52525b`，由 `test/client-contrast.test.ts` 用真实色值防回归。
 - 看板主题由 `.dshw-board[data-theme]` 控制，默认跟随宿主亮度，用户切换后写入 `localStorage` 的 `dshw-board:theme`。
 - 项目详情/设置页跟随宿主 `dshw-dark` 类；该类由 `useStyles()` 根据宿主文本颜色自动维护并监听主题变化。
 - 看板状态点、chip 和验收操作共用 `src/client/model.ts` 的状态映射，不单独维护近似色。
@@ -196,10 +194,10 @@ Git 状态与会话状态分开：
 ### 5.4 间距、圆角和层级
 
 - 看板常用间距：`4 / 8 / 10 / 12 / 14 / 16 / 20 / 24px`。
-- 圆角体系：输入与按钮 `8px`、任务卡片与分段 Tab 轨道 `10px`、Bento 内容卡片与控制台 `12px`、弹窗 `14px`、chip 与悬浮 Toast `999px` 胶囊。
-- 按钮高度三档：`28px`（紧凑）、`30–32px`（常规）、`36px`（弹窗主操作）；图标按钮命中区不小于 `28px`。
-- 选中任务卡片使用 `box-shadow: inset 3px 0 0 var(--accent)` 左侧强调条搭配柔和表面抬升，不产生布局位移。
-- 分区采用独立 Bento 卡片（微阴影 + 1px 半透明边框）清晰隔离信息块；顶栏使用 `backdrop-filter: blur(12px)` 磨砂玻璃，弹窗遮罩使用 `blur(8px)`。
+- 锋利微倒角体系（Precision Micro-Chamfer）：芯片与输入控件 `3px`、按钮与分段控件 `4px`、内容卡片与检视器区块 `5px`、弹窗与命令面板 `6px`。
+- 按钮高度三档：`26px`（紧凑/顶栏）、`30px`（常规）、`36px`（弹窗主操作）；图标按钮命中区不小于 `28px`。
+- 选中任务行使用 `box-shadow: inset 2px 0 0 var(--accent)` 左侧强调条搭配柔和底色，不产生布局位移。
+- 顶栏统一为 `44px` 高对比单行遥测条，底部配备 `24px` 快捷键遥测条，最大化中央双屏驾驶舱垂直有效面积。
 
 ### 5.5 动效
 

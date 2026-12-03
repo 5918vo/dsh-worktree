@@ -12,13 +12,21 @@ export type { RailEmptyKind, RailProps }
 
 export function Rail(props: RailProps) {
   const { t } = props
+  const isZh = String(t.publish || '').includes('发布')
   const totalTasks = props.views.reduce((n, view) => n + view.tasks.length, 0)
   const totalRepos = props.views.length
   const [moreOpen, setMoreOpen] = React.useState('')
   const moreBtnRef = React.useRef(null as any)
   const [viewOpen, setViewOpen] = React.useState(false)
+  const [filtersOpen, setFiltersOpen] = React.useState(false)
   const activeViewId = props.activeViewId || ''
   const savedViews = props.savedViews || []
+
+  const activeFilterCount =
+    (props.filter && props.filter !== 'all' ? 1 : 0) +
+    (props.tagFilter ? 1 : 0) +
+    (props.showArchived ? 1 : 0) +
+    (activeViewId ? 1 : 0)
 
   React.useEffect(() => {
     if (!moreOpen) return undefined
@@ -58,38 +66,8 @@ export function Rail(props: RailProps) {
             ),
           )
         : null,
-      h(
-        'div',
-        { className: 'dshwd-rail-top' },
-        h('div', { className: 'dshwd-logo' }, h('span', { className: 'dshwd-logo-mark' }, 'W'), h('span', null, 'Worktree')),
-        h(
-          'div',
-          { style: { display: 'flex', gap: '4px', alignItems: 'center' } },
-          h(
-            'button',
-            {
-              className: 'dshwd-btn dshwd-btn-ghost',
-              style: { height: '25px', padding: '0 7px', fontSize: '11.5px' },
-              title: t.addProject,
-              'aria-label': t.addProject,
-              onClick: props.onAddProject,
-            },
-            '⊞',
-          ),
-          h(
-            'button',
-            {
-              className: 'dshwd-btn dshwd-btn-cta',
-              style: { height: '25px', padding: '0 9px', fontSize: '11.5px' },
-              title: String(t.boardPublishShortcut),
-              onClick: props.onPublish,
-            },
-            '+ ',
-            t.publish,
-          ),
-        ),
-      ),
 
+      /* Slim zero-redundancy controls: 1-row search + collapsible filter drawer */
       h(
         'div',
         { className: 'dshwd-rail-controls' },
@@ -107,107 +85,128 @@ export function Rail(props: RailProps) {
         ),
         h(
           'div',
-          { className: 'dshwd-search-wrap' },
-          h('input', {
-            ref: props.searchRef,
-            className: 'dshwd-search',
-            value: props.query,
-            placeholder: t.boardSearch,
-            'aria-label': t.boardSearch,
-            'aria-description': t.searchSyntaxHint,
-            title: t.searchSyntaxHint,
-            onInput: (e: any) => props.onQuery(e.target.value),
-          }),
-          h('span', { className: 'dshwd-search-kbd dshwd-mono' }, '/'),
-        ),
-        props.query ? null : h('div', { className: 'dshwd-search-hint' }, t.searchSyntaxHint),
-        h(
-          'div',
-          { className: 'dshwd-view-row' },
+          { className: 'dshwd-rail-search-row' },
           h(
             'div',
-            { className: 'dshwd-view-pick' },
-            h(
-              'select',
-              {
-                className: 'dshwd-view-select',
-                value: activeViewId,
-                'aria-label': t.savedViewSelect,
-                title: t.savedViewSelect,
-                onChange: (e: any) => {
-                  const view = savedViews.find((item) => item.id === e.target.value)
-                  if (view && props.onApplyView) props.onApplyView(view)
-                },
-              },
-              h('option', { value: '' }, t.savedViewCustom),
-              savedViews.map((view) => h('option', { key: view.id, value: view.id }, view.name)),
-            ),
+            { className: 'dshwd-search-wrap' },
+            h('input', {
+              ref: props.searchRef,
+              className: 'dshwd-search',
+              value: props.query,
+              placeholder: t.boardSearch,
+              'aria-label': t.boardSearch,
+              'aria-description': t.searchSyntaxHint,
+              title: t.searchSyntaxHint,
+              onInput: (e: any) => props.onQuery(e.target.value),
+            }),
+            h('span', { className: 'dshwd-search-kbd dshwd-mono' }, '/'),
           ),
           h(
             'button',
             {
               type: 'button',
-              className: 'dshwd-btn dshwd-btn-ghost dshwd-view-btn',
-              title: t.savedViewSave,
-              'aria-label': t.savedViewSave,
-              onClick: () => setViewOpen(true),
+              className: 'dshwd-btn dshwd-rail-filter-trigger' + (filtersOpen || activeFilterCount > 0 ? ' dshwd-on' : ''),
+              'aria-expanded': filtersOpen ? 'true' : 'false',
+              onClick: () => setFiltersOpen((v: boolean) => !v),
             },
-            t.savedViewSave,
+            isZh ? '筛选' : 'Filter',
+            activeFilterCount > 0 ? h('span', { className: 'dshwd-mono' }, `·${activeFilterCount}`) : null,
           ),
-          activeViewId
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'dshwd-btn dshwd-btn-ghost dshwd-view-delete',
-                  title: t.savedViewDelete,
-                  'aria-label': t.savedViewDelete,
-                  onClick: () => {
-                    if (props.onDeleteView) props.onDeleteView(activeViewId)
-                  },
-                },
-                h(Icon, { name: 'trash' }),
-              )
-            : null,
         ),
-        props.tags && props.tags.length
+
+        filtersOpen
           ? h(
               'div',
-              { className: 'dshwd-tag-filter-wrap' },
+              { className: 'dshwd-rail-filter-drawer' },
               h(
-                'select',
-                {
-                  className: 'dshwd-tag-filter',
-                  value: props.tagFilter || '',
-                  'aria-label': t.taskTagFilter,
-                  title: t.taskTagFilter,
-                  onChange: (e: any) => {
-                    if (props.onTagFilter) props.onTagFilter(e.target.value)
+                'div',
+                { className: 'dshwd-view-row' },
+                h(
+                  'div',
+                  { className: 'dshwd-view-pick' },
+                  h(
+                    'select',
+                    {
+                      className: 'dshwd-view-select',
+                      value: activeViewId,
+                      'aria-label': t.savedViewSelect,
+                      title: t.savedViewSelect,
+                      onChange: (e: any) => {
+                        const view = savedViews.find((item) => item.id === e.target.value)
+                        if (view && props.onApplyView) props.onApplyView(view)
+                      },
+                    },
+                    h('option', { value: '' }, t.savedViewCustom),
+                    savedViews.map((view) => h('option', { key: view.id, value: view.id }, view.name)),
+                  ),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'dshwd-btn dshwd-btn-ghost dshwd-view-btn',
+                    title: t.savedViewSave,
+                    'aria-label': t.savedViewSave,
+                    onClick: () => setViewOpen(true),
                   },
-                },
-                h('option', { value: '' }, t.taskTagAll),
-                props.tags.map((tag) => h('option', { key: tag, value: tag }, '#' + tag)),
+                  t.savedViewSave,
+                ),
+                activeViewId
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dshwd-btn dshwd-btn-ghost dshwd-view-delete',
+                        title: t.savedViewDelete,
+                        'aria-label': t.savedViewDelete,
+                        onClick: () => {
+                          if (props.onDeleteView) props.onDeleteView(activeViewId)
+                        },
+                      },
+                      h(Icon, { name: 'trash' }),
+                    )
+                  : null,
+              ),
+              props.tags && props.tags.length
+                ? h(
+                    'div',
+                    { className: 'dshwd-tag-filter-wrap' },
+                    h(
+                      'select',
+                      {
+                        className: 'dshwd-tag-filter',
+                        value: props.tagFilter || '',
+                        'aria-label': t.taskTagFilter,
+                        title: t.taskTagFilter,
+                        onChange: (e: any) => {
+                          if (props.onTagFilter) props.onTagFilter(e.target.value)
+                        },
+                      },
+                      h('option', { value: '' }, t.taskTagAll),
+                      props.tags.map((tag) => h('option', { key: tag, value: tag }, '#' + tag)),
+                    ),
+                  )
+                : null,
+              h(
+                'div',
+                { className: 'dshwd-rail-tools' },
+                h(AttentionFilter, { t, value: props.filter, counts: props.counts, onChange: props.onFilter }),
+                props.archivedCount > 0 || props.showArchived
+                  ? h(
+                      'button',
+                      {
+                        className: 'dshwd-btn dshwd-btn-ghost dshwd-archive-toggle',
+                        'aria-pressed': props.showArchived,
+                        title: String(t.archiveToggleTitle).replace('{n}', String(props.archivedCount)),
+                        onClick: props.onToggleArchived,
+                      },
+                      props.showArchived ? t.hideArchived : t.showArchived,
+                      h('span', { className: 'dshwd-mono', style: { marginLeft: '4px', color: 'var(--text-3)' } }, String(props.archivedCount)),
+                    )
+                  : null,
               ),
             )
           : null,
-        h(
-          'div',
-          { className: 'dshwd-rail-tools' },
-          h(AttentionFilter, { t, value: props.filter, counts: props.counts, onChange: props.onFilter }),
-          props.archivedCount > 0 || props.showArchived
-            ? h(
-                'button',
-                {
-                  className: 'dshwd-btn dshwd-btn-ghost dshwd-archive-toggle',
-                  'aria-pressed': props.showArchived,
-                  title: String(t.archiveToggleTitle).replace('{n}', String(props.archivedCount)),
-                  onClick: props.onToggleArchived,
-                },
-                props.showArchived ? t.hideArchived : t.showArchived,
-                h('span', { className: 'dshwd-mono', style: { marginLeft: '5px', color: 'var(--text-3)' } }, String(props.archivedCount)),
-              )
-            : null,
-        ),
       ),
 
       h(AttentionSummaryBar, {
@@ -276,7 +275,7 @@ export function Rail(props: RailProps) {
                       ),
                       view.tasks.length
                         ? view.tasks.map((tv) => renderTaskRow(t, tv, view, props, moreOpen, setMoreOpen, moreBtnRef))
-                        : h('div', { className: 'dshwd-hint', style: { padding: '0 8px 8px 24px', fontSize: '11px' } }, t.noTasks),
+                        : h('div', { className: 'dshwd-hint', style: { padding: '0 8px 8px 18px', fontSize: '11px' } }, t.noTasks),
                     ),
                   ),
       ),
@@ -286,19 +285,8 @@ export function Rail(props: RailProps) {
         { className: 'dshwd-rail-foot' },
         h(
           'span',
-          { className: 'dshwd-mono', style: { fontSize: '11px', color: 'var(--text-3)' } },
+          { className: 'dshwd-mono', style: { fontSize: '10.5px', color: 'var(--text-3)' } },
           props.loaded === false ? '—' : railStatsText(t, totalRepos, totalTasks),
-        ),
-        h(
-          'button',
-          {
-            className: 'dshwd-btn dshwd-btn-ghost',
-            style: { height: '24px', fontSize: '11px' },
-            title: (props.theme === 'dark' ? t.boardThemeLight : t.boardThemeDark) + ' · ' + t.boardThemeScope,
-            'aria-label': (props.theme === 'dark' ? t.boardThemeLight : t.boardThemeDark) + ' · ' + t.boardThemeScope,
-            onClick: props.onToggleTheme,
-          },
-          props.theme === 'dark' ? t.boardThemeLight : t.boardThemeDark,
         ),
       ),
     ),

@@ -317,22 +317,31 @@ function TaskMetaEditor(props: StageProps) {
           { className: 'dshwd-meta-value' },
           save
             ? h(
-                'select',
-                {
-                  className: 'dshwd-select dshwd-meta-select',
-                  value: priorityDraft,
-                  disabled: busy,
-                  'aria-label': t.taskPriority,
-                  onChange: (e: any) => {
-                    const next = e.target.value
-                    const previous = priorityDraft
-                    setPriorityDraft(next)
-                    void save({ priority: next }).catch(() => setPriorityDraft(previous))
-                  },
-                },
-                h('option', { value: 'low' }, t.priorityLow),
-                h('option', { value: 'normal' }, t.priorityNormal),
-                h('option', { value: 'high' }, t.priorityHigh),
+                'div',
+                { className: 'dshwd-seg-group', role: 'group', 'aria-label': t.taskPriority },
+                [
+                  { value: 'low', label: t.priorityLow, mod: 'dshwd-on' },
+                  { value: 'normal', label: t.priorityNormal, mod: 'dshwd-on' },
+                  { value: 'high', label: t.priorityHigh, mod: 'dshwd-on-warn' },
+                ].map((opt) =>
+                  h(
+                    'button',
+                    {
+                      key: opt.value,
+                      type: 'button',
+                      className: 'dshwd-seg-btn' + (priorityDraft === opt.value ? ' ' + opt.mod : ''),
+                      disabled: busy,
+                      'aria-pressed': priorityDraft === opt.value ? 'true' : 'false',
+                      onClick: () => {
+                        if (priorityDraft === opt.value) return
+                        const previous = priorityDraft
+                        setPriorityDraft(opt.value)
+                        void save({ priority: opt.value }).catch(() => setPriorityDraft(previous))
+                      },
+                    },
+                    opt.label,
+                  ),
+                ),
               )
             : h('span', { className: 'dshwd-chip dshwd-chip-sm' }, priority === 'high' ? t.priorityHigh : priority === 'low' ? t.priorityLow : t.priorityNormal),
         ),
@@ -346,21 +355,30 @@ function TaskMetaEditor(props: StageProps) {
           { className: 'dshwd-meta-value' },
           save
             ? h(
-                'select',
-                {
-                  className: 'dshwd-select dshwd-meta-select',
-                  value: estimateDraft,
-                  disabled: busy,
-                  'aria-label': t.taskEstimate,
-                  onChange: (e: any) => {
-                    const next = e.target.value
-                    const previous = estimateDraft
-                    setEstimateDraft(next)
-                    void save({ estimate: next === '' ? null : Number(next) }).catch(() => setEstimateDraft(previous))
-                  },
-                },
-                h('option', { value: '' }, t.taskEstimateEmpty),
-                TASK_ESTIMATES.map((points) => h('option', { key: String(points), value: String(points) }, fill(t.taskEstimatePoints, { n: points }))),
+                'div',
+                { className: 'dshwd-seg-group dshwd-mono', role: 'group', 'aria-label': t.taskEstimate },
+                [
+                  { value: '', label: '—' },
+                  ...TASK_ESTIMATES.map((points) => ({ value: String(points), label: fill(t.taskEstimatePoints, { n: points }) })),
+                ].map((opt) =>
+                  h(
+                    'button',
+                    {
+                      key: opt.value || 'none',
+                      type: 'button',
+                      className: 'dshwd-seg-btn' + (estimateDraft === opt.value ? (opt.value ? ' dshwd-on-accent' : ' dshwd-on') : ''),
+                      disabled: busy,
+                      'aria-pressed': estimateDraft === opt.value ? 'true' : 'false',
+                      onClick: () => {
+                        if (estimateDraft === opt.value) return
+                        const previous = estimateDraft
+                        setEstimateDraft(opt.value)
+                        void save({ estimate: opt.value === '' ? null : Number(opt.value) }).catch(() => setEstimateDraft(previous))
+                      },
+                    },
+                    opt.label,
+                  ),
+                ),
               )
             : h('span', { className: 'dshwd-chip dshwd-chip-sm' }, estimatePoints != null ? fill(t.taskEstimatePoints, { n: estimatePoints }) : t.taskEstimateEmpty),
         ),

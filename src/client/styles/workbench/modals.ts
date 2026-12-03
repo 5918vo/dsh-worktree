@@ -1,13 +1,13 @@
 /** Modals, inputs, notices, inspector panel, and toast overlays. */
 export const WORKBENCH_MODALS_CSS = `
-.dshw-board .dshwd-modal-backdrop { position: absolute; inset: 0; background: var(--backdrop); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
-.dshw-board .dshwd-modal { width: 100%; max-width: 600px; max-height: 90%; background: var(--bg-modal); border-radius: 14px; border: 1px solid var(--line-strong); box-shadow: var(--modal-shadow), var(--specular); display: flex; flex-direction: column; overflow: hidden; }
+.dshw-board .dshwd-modal-backdrop { position: absolute; inset: 0; background: var(--backdrop); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100; }
+.dshw-board .dshwd-modal { width: 100%; max-width: 580px; max-height: 90%; background: var(--bg-modal); border-radius: 6px; border: 1px solid var(--line-strong); box-shadow: var(--modal-shadow); display: flex; flex-direction: column; overflow: hidden; }
 .dshw-board .dshwd-modal.dshwd-modal-sm { max-width: 460px; }
-.dshw-board .dshwd-modal-head { padding: 16px 22px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dshw-board .dshwd-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dshw-board .dshwd-modal-title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.dshw-board .dshwd-modal-title { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
-.dshw-board .dshwd-modal-badge { font-size: 10.5px; color: var(--accent); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--accent-soft); white-space: nowrap; font-weight: 600; }
-.dshw-board .dshwd-modal-body { padding: 20px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.dshw-board .dshwd-modal-title { font-size: 14.5px; font-weight: 700; letter-spacing: -.02em; }
+.dshw-board .dshwd-modal-badge { font-size: 10px; color: var(--accent); padding: 2px 7px; border-radius: 3px; border: 1px solid var(--accent-line); background: var(--accent-soft); white-space: nowrap; font-weight: 700; }
+.dshw-board .dshwd-modal-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
 .dshw-board .dshwd-field-row-2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; }
 .dshw-board .dshwd-field { display: flex; flex-direction: column; gap: 6px; }
 .dshw-board .dshwd-label { font-size: 11.5px; font-weight: 500; color: var(--text-2); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -76,7 +76,7 @@ export const WORKBENCH_MODALS_CSS = `
 .dshw-board .dshwd-danger-stack .dshwd-btn { justify-content: flex-start; }
 .dshw-board .dshwd-btn-danger-ghost { color: var(--err); background: transparent; border-color: var(--err-line); }
 .dshw-board .dshwd-btn-danger-ghost:hover { background: var(--err-soft); border-color: var(--err); }
-.dshw-board .dshwd-toast { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(8px); padding: 9px 18px; border-radius: 999px; border: 1px solid var(--accent-line); background: var(--cta-bg); color: var(--cta-text); font-size: 12.5px; font-weight: 600; box-shadow: 0 12px 32px rgba(0,0,0,.35); opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s; z-index: 200; max-width: 80%; text-align: center; }
+.dshw-board .dshwd-toast { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%) translateY(8px); padding: 7px 14px; border-radius: 4px; border: 1px solid transparent; background: var(--cta-bg); color: var(--cta-text); font-size: 12px; font-weight: 700; box-shadow: var(--modal-shadow); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 200; max-width: 80%; text-align: center; }
 .dshw-board .dshwd-toast.dshwd-show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .dshw-board .dshwd-toast.dshwd-error { background: var(--toast-err-bg); color: var(--toast-err-text); border-color: var(--toast-err-line); }
 .dshw-board .dshwd-management { height: 100%; min-height: 0; overflow: hidden; background: var(--bg-stage); }
