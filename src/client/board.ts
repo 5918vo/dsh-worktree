@@ -122,6 +122,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const [partialRestore, setPartialRestore] = React.useState(null as { restoreFailed: boolean; reason: string } | null)
   const [toast, setToast] = React.useState(null as { message: string; error?: boolean } | null)
   const [notice, setNotice] = React.useState(null as { message: string } | null)
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [narrow, setNarrow] = React.useState(false)
   const [theme, setTheme] = React.useState(() => {
     let stored = ''
@@ -325,6 +326,10 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (shortcutsOpen) {
+        if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); setShortcutsOpen(false) }
+        return
+      }
       if (publishOpen || addOpen || confirm || stashView) {
         // Every overlay owns its own Escape/focus lifecycle (shared dialog
         // hook or the host modal), so the board must not close them twice.
@@ -345,6 +350,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
         const next = dismissDrawer({ railHidden, inspectorHidden }, narrow, !!selectedTask)
         if (next.closed) { e.preventDefault(); setDrawers(next.state); return }
       }
+      if (!typing && !e.metaKey && !e.ctrlKey && e.key === '?') { e.preventDefault(); setShortcutsOpen(true); return }
       if (!typing && e.key === '[') { e.preventDefault(); toggleSide('rail'); return }
       if (!typing && e.key === ']') { e.preventDefault(); toggleSide('inspector'); return }
       if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -371,7 +377,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [query, publishOpen, addOpen, confirm, stashView, busy, selectedProjectId, views, narrow, railHidden, inspectorHidden, selectedTaskId])
+  }, [query, publishOpen, addOpen, confirm, stashView, shortcutsOpen, busy, selectedProjectId, views, narrow, railHidden, inspectorHidden, selectedTaskId])
 
   const selectTask = (id: string, projectId?: string) => {
     const found = views.flatMap((v: ProjectView) => v.tasks).find((x: TaskView) => x.task.id === id)
@@ -594,7 +600,12 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     selectTask(tv.task.id, projectId)
   }
 
-  return h('div', { ref: rootRef, className: 'dshw-board', 'data-theme': theme },
+  return h('div', {
+    ref: rootRef,
+    className: 'dshw-board',
+    'data-theme': theme,
+    'data-stage-status': selectedTask && status ? status.key : 'project',
+  },
     h('div', {
       className: 'dshwd-app'
         + (railHidden ? ' dshwd-hide-left' : '')
@@ -706,6 +717,8 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           partial: partialNotice && selectedTask && partialNotice.taskId === selectedTask.task.id ? partialNotice : null,
           onDismissPartial: () => setPartialNotice(null),
           onBackToList: () => setSelectedTaskId(''),
+          onOpenShortcuts: () => setShortcutsOpen(true),
+          online: !err,
         })
         : selectedProject
           ? h('div', { className: 'dshwd-management' },
@@ -832,6 +845,41 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       : null,
 
     stashView ? h(StashDiffModal, { t, stashView, onClose: () => setStashView(null) }) : null,
+
+    shortcutsOpen
+      ? h('div', {
+        className: 'dshwd-modal-backdrop',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': 'Keyboard Shortcuts',
+        onClick: (e: any) => { if (e.target === e.currentTarget) setShortcutsOpen(false) },
+      },
+      h('div', { className: 'dshwd-modal dshwd-modal-sm' },
+        h('div', { className: 'dshwd-modal-head' },
+          h('div', { className: 'dshwd-modal-title-group' },
+            h('span', { className: 'dshwd-modal-title' }, 'Keyboard Shortcuts'),
+            h('span', { className: 'dshwd-modal-badge dshwd-mono' }, 'KINETIC')),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost', 'aria-label': t.close, onClick: () => setShortcutsOpen(false) }, '×')),
+        h('div', { className: 'dshwd-modal-body' },
+          h('div', { className: 'dshwd-kbd-grid' },
+            [
+              { label: t.boardSearch, keys: ['/'] },
+              { label: t.publish, keys: ['N'] },
+              { label: t.boardSelectTask, keys: ['J', 'K'] },
+              { label: t.boardOverviewTab, keys: ['1'] },
+              { label: t.liveSession, keys: ['2'] },
+              { label: t.codeChanges, keys: ['3'] },
+              { label: t.boardCollapseLeft, keys: ['['] },
+              { label: t.boardCollapseRight, keys: [']'] },
+            ].map((row, i) => h('div', { key: i, className: 'dshwd-kbd-row' },
+              h('span', null, row.label),
+              h('span', { className: 'dshwd-kbd-keys' },
+                row.keys.map((k) => h('kbd', { key: k, className: 'dshwd-kbd-cap dshwd-mono' }, k))))))),
+        h('div', { className: 'dshwd-modal-foot' },
+          h('span', { className: 'dshwd-modal-foot-meta dshwd-mono' }, 'ESC to close'),
+          h('div', { className: 'dshwd-modal-foot-actions' },
+            h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-cta', onClick: () => setShortcutsOpen(false) }, t.close)))))
+      : null,
 
     confirm ? h(ConfirmDialog, {
       t,

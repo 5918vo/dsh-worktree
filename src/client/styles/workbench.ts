@@ -1,5 +1,6 @@
 import { PALETTE, paletteVars, workbenchVars } from '../palette'
 import { PANEL_CSS } from './panel'
+import { KINETIC_CSS } from './kinetic'
 
 /**
  * Instrument-panel layer — shared by the real workbench and the reference prototype.
@@ -530,4 +531,5 @@ export const WORKBENCH_CSS = `
 .dshw-board .dshwd-drawer-title { font-size: 12px; font-weight: 600; color: var(--text-2); }
 .dshw-board .dshwd-drawer-close { flex: none; width: 32px; height: 32px; padding: 0; }
 ${PANEL_CSS}
+${KINETIC_CSS}
 `

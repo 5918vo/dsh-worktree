@@ -83,6 +83,10 @@ export interface StageProps {
   /** Send a free-form prompt into this task's session. */
   onSendPrompt?: (text: string) => Promise<void>
   promptBusy?: boolean
+  /** Open the keyboard shortcuts matrix modal. */
+  onOpenShortcuts?: () => void
+  /** Whether the board is currently connected to the backend. */
+  online?: boolean
 }
 
 export function Stage(props: StageProps) {
@@ -162,6 +166,20 @@ export function Stage(props: StageProps) {
           h('span', null, '→'),
           h('span', { className: 'dshwd-mono' }, task.baseBranch))),
       h('div', { className: 'dshwd-topbar-right' },
+        !props.narrow && props.online !== false
+          ? h('span', { className: 'dshwd-live-pulse dshwd-mono', title: 'SSE Live' },
+            h('span', { className: 'dshwd-live-pulse-dot', 'aria-hidden': 'true' }),
+            'LIVE')
+          : null,
+        props.onOpenShortcuts
+          ? h('button', {
+            type: 'button',
+            className: 'dshwd-btn dshwd-btn-subtle dshwd-kbd-trigger dshwd-mono',
+            title: 'Shortcuts (?)',
+            'aria-label': 'Shortcuts',
+            onClick: props.onOpenShortcuts,
+          }, '?')
+          : null,
         h('button', {
           className: 'dshwd-btn dshwd-btn-ghost',
           title: t.boardCollapseRight,
@@ -269,9 +287,10 @@ export function Stage(props: StageProps) {
             onClick: props.onDismissNotice,
           }, '×'))
         : null,
-      props.tab === 'overview' ? h(Overview, props)
-        : props.tab === 'live' ? h(Live, props)
-          : h(Diff, props)))
+      h('div', { key: task.id + ':' + props.tab, className: 'dshwd-stage-enter' },
+        props.tab === 'overview' ? h(Overview, props)
+          : props.tab === 'live' ? h(Live, props)
+            : h(Diff, props))))
 }
 
 function tabButton(tab: BoardTab, label: string, props: StageProps) {
