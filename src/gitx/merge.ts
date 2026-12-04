@@ -26,6 +26,52 @@ export async function mergeNoFF(gitPath: string, repoDir: string, branch: string
   }
 }
 
+/** Squash-merge a branch into the current branch as a single commit. */
+export async function mergeSquash(gitPath: string, repoDir: string, branch: string, message: string, timeoutMs = GIT_OP_TIMEOUT_MS): Promise<void> {
+  try {
+    await run(gitPath, repoDir, ['merge', '--squash', branch], timeoutMs)
+    await run(gitPath, repoDir, ['commit', '-m', message], timeoutMs)
+  } catch (error) {
+    await tryRun(gitPath, repoDir, ['reset', '--hard', 'HEAD'])
+    throw error
+  }
+}
+
+/** Fast-forward merge only; fails cleanly without touching working tree if diverged. */
+export async function mergeFFOnly(gitPath: string, repoDir: string, branch: string, timeoutMs = GIT_OP_TIMEOUT_MS): Promise<void> {
+  await run(gitPath, repoDir, ['merge', '--ff-only', branch], timeoutMs)
+}
+
+/**
+ * Sync the base branch directly into a task worktree (merge or rebase).
+ * If a conflict occurs, automatically aborts so the worktree stays clean and
+ * returns the list of conflicting files for Agent handoff.
+ */
+export async function syncBaseIntoWorktree(
+  gitPath: string,
+  worktreeDir: string,
+  baseBranch: string,
+  mode: 'merge' | 'rebase' = 'merge',
+  timeoutMs = GIT_OP_TIMEOUT_MS,
+): Promise<{ ok: true } | { ok: false; conflict: boolean; files: string[]; message: string }> {
+  const args = mode === 'rebase'
+    ? ['rebase', baseBranch]
+    : ['merge', '--no-edit', baseBranch]
+  try {
+    await run(gitPath, worktreeDir, args, timeoutMs)
+    return { ok: true }
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error)
+    const files = new Set<string>()
+    for (const match of text.matchAll(/Merge conflict in (.+)$/gm)) files.add(match[1].trim())
+    for (const match of text.matchAll(/CONFLICT \([^)]*\):\s*(.+?)\s+(?:deleted|modified) in/gi)) files.add(match[1].trim())
+    const conflict = /CONFLICT|Automatic merge failed|could not apply/i.test(text) || files.size > 0
+    if (mode === 'rebase') await tryRun(gitPath, worktreeDir, ['rebase', '--abort'])
+    else await tryRun(gitPath, worktreeDir, ['merge', '--abort'])
+    return { ok: false, conflict, files: [...files], message: text }
+  }
+}
+
 /** Whether MERGE_HEAD exists during an in-progress merge. */
 export async function hasMergeHead(gitPath: string, dir: string): Promise<boolean> {
   return (await revParse(gitPath, dir, 'MERGE_HEAD')) !== null

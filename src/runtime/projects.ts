@@ -23,6 +23,9 @@ import {
   withRepoLock,
 } from './types.js'
 import { isExternalWorktreeDir, worktreeProjectSegment } from '../worktree-layout.js'
+import { copyProjectFiles, normalizeCopyFiles, runShellCommand } from './setup.js'
+import { computeSnapshot, RepoSnapshotCache } from './snapshot.js'
+import { cleanupTask } from './lifecycle.js'
 
 /** One-line reason for a failed filesystem/git call, for user-facing errors. */
 function describeError(error: unknown): string {
@@ -46,6 +49,13 @@ export async function addProject(ctx: RuntimeContext, input: AddProjectInput): P
   if (existing) return existing
   const { current, default: defaultBranch } = await gitx.listBranches(ctx.gitPath, repoPath)
   const base = (input.baseBranch || current || defaultBranch || '').trim()
+  const copyFiles = normalizeCopyFiles(input.copyFiles)
+  const setupCommand = typeof input.setupCommand === 'string' ? input.setupCommand.trim() : ''
+  const verifyCommand = typeof input.verifyCommand === 'string' ? input.verifyCommand.trim() : ''
+  const gate = input.mergeGate
+  if (gate !== undefined && gate !== 'off' && gate !== 'criteria' && gate !== 'verify' && gate !== 'both') {
+    throw new TaskError('合并门禁取值无效', 400)
+  }
   const project: Project = {
     id: randomUUID(),
     name: (input.name || basename(repoPath) || 'project').trim(),
@@ -53,6 +63,10 @@ export async function addProject(ctx: RuntimeContext, input: AddProjectInput): P
     baseBranch: base,
     ...(input.dirName?.trim() ? { dirName: input.dirName.trim() } : {}),
     ...(input.branchPrefix?.trim() ? { branchPrefix: input.branchPrefix.trim() } : {}),
+    ...(copyFiles.length ? { copyFiles } : {}),
+    ...(setupCommand ? { setupCommand } : {}),
+    ...(verifyCommand ? { verifyCommand } : {}),
+    ...(gate && gate !== 'off' ? { mergeGate: gate } : {}),
     createdAt: Date.now(),
   }
   ctx.store.putProject(project)
@@ -63,7 +77,16 @@ export async function addProject(ctx: RuntimeContext, input: AddProjectInput): P
 export async function updateProject(
   ctx: RuntimeContext,
   id: string,
-  patch: { name?: string; baseBranch?: string; dirName?: string; branchPrefix?: string; mergeGate?: 'off' | 'criteria' },
+  patch: {
+    name?: string
+    baseBranch?: string
+    dirName?: string
+    branchPrefix?: string
+    mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
+    copyFiles?: string[] | string
+    setupCommand?: string
+    verifyCommand?: string
+  },
 ): Promise<Project> {
   const project = ctx.store.getProject(id)
   if (!project) throw new TaskError(`项目不存在：${id}`, 404)
@@ -75,8 +98,16 @@ export async function updateProject(
   }
   if (typeof patch.dirName === 'string') project.dirName = patch.dirName.trim() || undefined
   if (typeof patch.branchPrefix === 'string') project.branchPrefix = patch.branchPrefix.trim() || undefined
+  if (patch.copyFiles !== undefined) {
+    const normalized = normalizeCopyFiles(patch.copyFiles)
+    project.copyFiles = normalized.length ? normalized : undefined
+  }
+  if (typeof patch.setupCommand === 'string') project.setupCommand = patch.setupCommand.trim() || undefined
+  if (typeof patch.verifyCommand === 'string') project.verifyCommand = patch.verifyCommand.trim() || undefined
   if (patch.mergeGate !== undefined) {
-    if (patch.mergeGate !== 'off' && patch.mergeGate !== 'criteria') throw new TaskError('合并门禁取值无效', 400)
+    if (patch.mergeGate !== 'off' && patch.mergeGate !== 'criteria' && patch.mergeGate !== 'verify' && patch.mergeGate !== 'both') {
+      throw new TaskError('合并门禁取值无效', 400)
+    }
     project.mergeGate = patch.mergeGate
   }
   ctx.store.putProject(project)
@@ -187,7 +218,8 @@ async function ensureProject(ctx: RuntimeContext, input: PublishInput): Promise<
 
 export async function taskViews(ctx: RuntimeContext, opts: { includeArchived?: boolean } = {}): Promise<TaskView[]> {
   const tasks = ctx.store.listTasks().filter((t) => opts.includeArchived || !t.archivedAt)
-  return Promise.all(tasks.map(async (task) => ({ task, snapshot: await ctx.snapshot(task) })))
+  const cache: RepoSnapshotCache = new Map()
+  return Promise.all(tasks.map(async (task) => ({ task, snapshot: await computeSnapshot(ctx, task, cache) })))
 }
 
 /**
@@ -400,5 +432,100 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
   task.firstPrompt = buildFirstPrompt(task, parentInfo)
   ctx.store.putTask(task)
   ctx.store.addRecent(repoPath)
+  // Best-effort worktree initialization (copyFiles + setupCommand); failures are
+  // recorded on the task so publish still succeeds and the user can inspect/retry.
+  if ((project.copyFiles && project.copyFiles.length) || project.setupCommand?.trim()) {
+    const copied = project.copyFiles?.length
+      ? (await copyProjectFiles(project.repoPath, task.worktreePath, project.copyFiles)).copied
+      : []
+    if (copied.length) task.copiedFiles = copied
+    if (project.setupCommand?.trim()) {
+      task.setupResult = await runShellCommand(project.setupCommand.trim(), task.worktreePath)
+    }
+    ctx.store.putTask(task)
+  }
   return task
+}
+
+async function canonicalPathKey(p: string): Promise<string> {
+  const real = await fs.realpath(p).catch(() => absPath(p))
+  return real.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+}
+
+export interface OrphanWorktree {
+  path: string
+  branch: string | null
+  head: string | null
+  exists: boolean
+}
+
+export async function cleanupMergedTasks(
+  ctx: RuntimeContext,
+  projectId: string,
+  opts: { deleteBranch?: boolean } = {},
+): Promise<{ cleaned: string[]; skipped: Array<{ id: string; title: string; reason: string }> }> {
+  const project = ctx.store.getProject(projectId)
+  if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
+  const tasks = ctx.store.listTasksOfProject(projectId).filter((t) => !!t.mergedAt && !t.cleanedAt)
+  const cleaned: string[] = []
+  const skipped: Array<{ id: string; title: string; reason: string }> = []
+  for (const t of tasks) {
+    try {
+      await cleanupTask(ctx, t.id, { force: false, deleteBranch: !!opts.deleteBranch })
+      cleaned.push(t.id)
+    } catch (error) {
+      skipped.push({ id: t.id, title: t.title, reason: describeError(error) })
+    }
+  }
+  return { cleaned, skipped }
+}
+
+export async function scanOrphanWorktrees(ctx: RuntimeContext, projectId: string): Promise<OrphanWorktree[]> {
+  const project = ctx.store.getProject(projectId)
+  if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
+  const entries = await gitx.worktreeList(ctx.gitPath, project.repoPath)
+  const mainKey = await canonicalPathKey(project.repoPath)
+  const trackedKeys = new Set<string>()
+  for (const t of ctx.store.listTasksOfProject(projectId)) {
+    if (!t.cleanedAt && t.worktreePath) trackedKeys.add(await canonicalPathKey(t.worktreePath))
+  }
+  const orphans: OrphanWorktree[] = []
+  for (let i = 0; i < entries.length; i += 1) {
+    const e = entries[i]!
+    if (i === 0) continue
+    const key = await canonicalPathKey(e.path)
+    if (key === mainKey || trackedKeys.has(key)) continue
+    const exists = await pathExists(e.path)
+    orphans.push({ path: e.path, branch: e.branch || null, head: e.head || null, exists })
+  }
+  return orphans
+}
+
+export async function pruneOrphanWorktrees(
+  ctx: RuntimeContext,
+  projectId: string,
+): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }> }> {
+  const project = ctx.store.getProject(projectId)
+  if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
+  return withRepoLock(ctx, project.repoPath, 'prune-orphans', async () => {
+    const orphans = await scanOrphanWorktrees(ctx, projectId)
+    const removed: string[] = []
+    const failed: Array<{ path: string; reason: string }> = []
+    for (const o of orphans) {
+      try {
+        if (o.exists) {
+          try {
+            await gitx.worktreeRemove(ctx.gitPath, project.repoPath, o.path, true)
+          } catch {
+            await fs.rm(o.path, { recursive: true, force: true })
+          }
+        }
+        removed.push(o.path)
+      } catch (error) {
+        failed.push({ path: o.path, reason: describeError(error) })
+      }
+    }
+    await gitx.worktreePrune(ctx.gitPath, project.repoPath)
+    return { removed, failed }
+  })
 }

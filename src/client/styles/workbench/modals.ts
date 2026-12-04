@@ -108,5 +108,29 @@ export const WORKBENCH_MODALS_CSS = `
    swallows its buttons. Let the row size to its content instead; with a single
    row the grid still stretches it to the pane. */
 .dshw-board .dshwd-management .dshw-detail-inner.dshw-stage-grid .dshw-stage { min-height: auto; }
-
+.dshw-board .dshwd-criteria-box:focus-within { border-color: var(--accent-line); background: var(--bg-elevated); }
+.dshw-board .dshwd-criteria-box .dshwd-textarea { border: 0; border-radius: 0; background: transparent; min-height: 60px; box-shadow: none; }
+.dshw-board .dshwd-criteria-box .dshwd-textarea:focus,
+.dshw-board .dshwd-criteria-box .dshwd-textarea:focus-visible { outline: none; border: 0; background: transparent; }
+.dshw-board select.dshwd-select,
+.dshw-board select.dshwd-tag-filter,
+.dshw-board select.dshwd-view-select,
+.dshw-board .dshw-scope select.dshw-input {
+  appearance: none; -webkit-appearance: none; padding-right: 28px; border-radius: 8px;
+  border: 1px solid var(--line); background-color: var(--bg-stage);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b877f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px;
+  cursor: pointer;
+}
+.dshw-board select option { background-color: var(--bg-modal); color: var(--text-1); }
+.dshw-board input[type='checkbox']:not(.dshwd-switch input) {
+  appearance: none; -webkit-appearance: none; position: relative; width: 15px; height: 15px; flex-shrink: 0;
+  border-radius: 4px; border: 1px solid var(--line-strong); background: var(--bg-stage); cursor: pointer;
+}
+.dshw-board input[type='checkbox']:not(.dshwd-switch input):checked { background: var(--accent); border-color: var(--accent); }
+.dshw-board input[type='checkbox']:not(.dshwd-switch input):checked::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px;
+  border: solid var(--cta-text); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg);
+}
+.dshw-board .dshwd-field-err { margin-top: -10px; font-size: 11.5px; line-height: 1.4; color: var(--err); }
 `

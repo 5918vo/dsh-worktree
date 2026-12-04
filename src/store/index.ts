@@ -306,6 +306,23 @@ export class Store {
     })
   }
 
+  /**
+   * Atomically update a task under the cross-process ledger lock without
+   * clobbering concurrent mutations to unrelated fields.
+   */
+  patchTask(taskId: string, mutate: (task: WorktreeTask) => void): WorktreeTask | undefined {
+    return this.withLock(() => {
+      this.refreshTasks()
+      const current = this.tasks.get(taskId)
+      if (!current) return undefined
+      mutate(current)
+      current.updatedAt = Date.now()
+      this.tasks.set(taskId, current)
+      this.saveTasks()
+      return current
+    })
+  }
+
   claimTask(taskId: string, owner: string, ttlMs = this.bindLeaseMs): ClaimResult {
     return this.withLock(() => {
       this.refreshTasks()

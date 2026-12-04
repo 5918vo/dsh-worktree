@@ -47,7 +47,13 @@ export interface AddProjectInput {
   baseBranch?: string
   dirName?: string
   branchPrefix?: string
+  copyFiles?: string[]
+  setupCommand?: string
+  verifyCommand?: string
+  mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
 }
+
+export type MergeStrategy = 'no-ff' | 'squash' | 'ff-only'
 
 /** Options for a workbench merge. */
 export interface MergeOptions {
@@ -57,6 +63,8 @@ export interface MergeOptions {
   restoreAfter?: boolean
   expectedTip?: string
   expectedBase?: string
+  /** Merge strategy: standard merge commit (`no-ff`, default), `squash`, or `ff-only`. */
+  strategy?: MergeStrategy
   /** How to handle repo changes that block switching: refuse (default) or stash. */
   dirtyStrategy?: 'refuse' | 'stash'
   /** Override the git merge timeout (tests inject a short one). */

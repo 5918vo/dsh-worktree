@@ -48,6 +48,12 @@ export interface StageProps {
   metaBusy?: boolean
   /** Start or stop the manual work timer; omitted keeps the clock read-only. */
   onTimer?: (action: 'start' | 'stop') => Promise<void>
+  /** Project-configured setup/verify commands and runners. */
+  projectSetupCommand?: string
+  projectVerifyCommand?: string
+  onRunSetup?: () => void
+  onRunVerify?: () => void
+  commandBusy?: string
   /** Current prerequisites with their state, in `dependsOn` order (computed by the board). */
   dependencyItems?: DependencyRowItem[]
   /** Same-project tasks offered as prerequisites (self and archived rows excluded). */
@@ -58,6 +64,7 @@ export interface StageProps {
   live?: any
   sessionId: string
   onOpenSession: () => void
+  onAbortSession?: () => void
   onStartSession: () => void
   diff: TaskDiff | null
   diffLoading: boolean

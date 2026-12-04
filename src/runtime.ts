@@ -11,8 +11,10 @@ import { MergePreflight, MergePreview, Project, ProjectView, TaskDiff, TaskSnaps
 import { Store, TaskMetaPatch } from './store.js'
 import { taskDiff } from './runtime/diff.js'
 import { archiveTask, bindTask, cleanupTask, deleteTask, setCriterionChecked as setCriterionCheckedTask, unarchiveTask, unbindTaskBySession } from './runtime/lifecycle.js'
-import { mergePreflight, mergePreview, mergeTask, reconcilePendingOps, restoreAfterMerge } from './runtime/merge.js'
-import { addProject, deleteProject, projectViews, publishTask, taskViews, updateProject } from './runtime/projects.js'
+import { createTaskPullRequest, mergePreflight, mergePreview, mergeTask, pushTaskBranch, reconcilePendingOps, restoreAfterMerge, syncBaselineTask } from './runtime/merge.js'
+import { openTaskWorktree, type OpenTarget } from './runtime/open.js'
+import { addProject, cleanupMergedTasks, deleteProject, pruneOrphanWorktrees, projectViews, publishTask, scanOrphanWorktrees, taskViews, updateProject, type OrphanWorktree } from './runtime/projects.js'
+import { runTaskSetup, runTaskVerify } from './runtime/setup.js'
 import { applyStash, backPreflight, backTask, checkoutPreflight, checkoutTask, dropStash, migrateLegacyStashes, stashDiff } from './runtime/review.js'
 import { computeSnapshot, statusOf } from './runtime/snapshot.js'
 import {
@@ -46,6 +48,7 @@ export class Runtime {
   private readonly ctx: RuntimeContext
   readonly gitPath: string
   private envInfo: { gitVersion: string | null; mergeTreeSupported: boolean; longPaths: boolean | null } | null = null
+  private inflightProjectViews = new Map<string, Promise<ProjectView[]>>()
 
   constructor(deps: {
     store: Store
@@ -135,7 +138,19 @@ export class Runtime {
     return addProject(this.ctx, input)
   }
 
-  updateProject(id: string, patch: { name?: string; baseBranch?: string; dirName?: string; branchPrefix?: string; mergeGate?: 'off' | 'criteria' }): Promise<Project> {
+  updateProject(
+    id: string,
+    patch: {
+      name?: string
+      baseBranch?: string
+      dirName?: string
+      branchPrefix?: string
+      mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
+      copyFiles?: string[] | string
+      setupCommand?: string
+      verifyCommand?: string
+    },
+  ): Promise<Project> {
     return updateProject(this.ctx, id, patch)
   }
 
@@ -143,8 +158,27 @@ export class Runtime {
     return deleteProject(this.ctx, id, opts)
   }
 
+  cleanupMergedTasks(id: string, opts: { deleteBranch?: boolean } = {}): Promise<{ cleaned: string[]; skipped: Array<{ id: string; title: string; reason: string }> }> {
+    return cleanupMergedTasks(this.ctx, id, opts)
+  }
+
+  scanOrphanWorktrees(id: string): Promise<OrphanWorktree[]> {
+    return scanOrphanWorktrees(this.ctx, id)
+  }
+
+  pruneOrphanWorktrees(id: string): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }> }> {
+    return pruneOrphanWorktrees(this.ctx, id)
+  }
+
   projectViews(opts: { includeArchived?: boolean } = {}): Promise<ProjectView[]> {
-    return projectViews(this.ctx, opts)
+    const key = opts.includeArchived ? 'all' : 'active'
+    const existing = this.inflightProjectViews.get(key)
+    if (existing) return existing
+    const p = projectViews(this.ctx, opts).finally(() => {
+      this.inflightProjectViews.delete(key)
+    })
+    this.inflightProjectViews.set(key, p)
+    return p
   }
 
   // ---- acceptance criteria library ----
@@ -315,6 +349,30 @@ export class Runtime {
 
   mergePreview(id: string, opts: { force?: boolean } = {}): Promise<MergePreview> {
     return mergePreview(this.ctx, id, opts)
+  }
+
+  runTaskSetup(id: string): Promise<WorktreeTask> {
+    return runTaskSetup(this.ctx, id)
+  }
+
+  runTaskVerify(id: string): Promise<WorktreeTask> {
+    return runTaskVerify(this.ctx, id)
+  }
+
+  openWorktree(id: string, target: OpenTarget, editor?: string): Promise<{ target: OpenTarget; path: string }> {
+    return openTaskWorktree(this.ctx, id, target, editor)
+  }
+
+  syncBaseline(id: string, opts: { mode?: 'merge' | 'rebase'; timeoutMs?: number } = {}): Promise<{ ok: true } | { ok: false; conflict: boolean; files: string[]; message: string }> {
+    return syncBaselineTask(this.ctx, id, opts)
+  }
+
+  pushTask(id: string, opts: { remote?: string; forceWithLease?: boolean } = {}): Promise<{ remote: string; branch: string; output: string }> {
+    return pushTaskBranch(this.ctx, id, opts)
+  }
+
+  createTaskPr(id: string, opts: { title?: string; body?: string; draft?: boolean; remote?: string } = {}): Promise<{ url: string; output: string }> {
+    return createTaskPullRequest(this.ctx, id, opts)
   }
 
   // ---- cleanup, archive & session binding ----

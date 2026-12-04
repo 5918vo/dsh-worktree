@@ -381,23 +381,21 @@ export function PublishModal(props: PublishModalProps) {
           }),
         branchInfo.status === 'error'
           ? h('button', { className: 'dshwd-btn', title: t.retry, disabled: busy, onClick: branchInfo.retry }, '↻')
-          : null)),
-      hiddenBranches > 0 || showAllBranches
-        ? h('button', {
-          className: 'dshwd-btn dshwd-btn-ghost',
-          disabled: busy,
-          onClick: () => setShowAllBranches((v: boolean) => !v),
-        }, showAllBranches ? t.hideOtherBranches : String(t.showAllBranches).replace('{n}', String(hiddenBranches)))
-        : null,
+          : null), false,
+        hiddenBranches > 0 || showAllBranches
+          ? h('button', {
+            type: 'button',
+            className: 'dshwd-btn dshwd-btn-mini',
+            disabled: busy,
+            onClick: (e: any) => {
+              e.preventDefault()
+              e.stopPropagation()
+              setShowAllBranches((v: boolean) => !v)
+            },
+          }, showAllBranches ? t.hideOtherBranches : String(t.showAllBranches).replace('{n}', String(hiddenBranches)))
+          : null),
       branchInfo.status === 'error'
-        ? h('div', { className: 'dshwd-hint dshwd-text-warn' }, t.loadBranchesFailed)
-        : null,
-      hiddenBranches || showAllBranches
-        ? h('button', {
-          className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
-          disabled: busy,
-          onClick: () => setShowAllBranches((v: boolean) => !v),
-        }, showAllBranches ? t.hideOtherBranches : String(t.showAllBranches).replace('{n}', String(hiddenBranches)))
+        ? h('div', { className: 'dshwd-hint dshwd-text-warn', style: { gridColumn: '1 / -1' } }, t.loadBranchesFailed)
         : null),
 
     parentTask && !asPlain
@@ -600,10 +598,9 @@ function modal(t: any, project: any, onSubmit: (() => void) | null, busy: boolea
     h('div', { className: 'dshwd-modal', ref: rootRef, role: 'dialog', 'aria-modal': 'true', 'aria-label': t.publishTitle, tabIndex: -1 },
       h('div', { className: 'dshwd-modal-head' },
         h('div', { className: 'dshwd-modal-title-group' },
-          h('div', { className: 'dshwd-modal-title' }, t.publishTitle),
-          h('span', { className: 'dshwd-modal-badge dshwd-mono' }, 'git worktree add')),
+          h('div', { className: 'dshwd-modal-title' }, t.publishTitle)),
         h('button', {
-          className: 'dshwd-btn dshwd-btn-ghost',
+          className: 'dshwd-btn dshwd-btn-ghost dshwd-modal-close',
           title: t.close,
           'aria-label': t.close,
           disabled: busy,
@@ -622,11 +619,12 @@ function modal(t: any, project: any, onSubmit: (() => void) | null, busy: boolea
   )
 }
 
-function field(t: any, label: string, input: any, required = false) {
+function field(t: any, label: string, input: any, required = false, extra?: any) {
   return h('label', { className: 'dshwd-field' },
     h('span', { className: 'dshwd-label' },
       h('span', { className: 'dshwd-label-text' }, label,
-        required ? h('span', { className: 'dshwd-required', 'aria-hidden': 'true' }, ' *') : null)),
+        required ? h('span', { className: 'dshwd-required', 'aria-hidden': 'true' }, ' *') : null),
+      extra || null),
     input)
 }
 

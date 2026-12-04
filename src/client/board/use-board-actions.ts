@@ -5,7 +5,7 @@
  */
 
 import { getJson, post, postLong } from '../context'
-import { openNativeSession, sendSessionPrompt, startTask } from '../actions'
+import { abortSessionTurn, openNativeSession, sendSessionPrompt, startTask } from '../actions'
 import { SYNC_BUSY, mergeDialogSections, syncPromptText } from '../review-surfaces'
 import type { BoardAction } from '../model'
 import { cleanupPrimaryLabel, criteria, criteriaProgress, mergeGateMissing, switchConfirmText } from '../model'
@@ -171,10 +171,19 @@ export function useBoardActions(args: UseBoardActionsArgs) {
         title: String(t.mergeTitle).replace('{base}', task.baseBranch),
         body: mergeBody,
         sections,
+        select: {
+          label: t.mergeStrategyLabel,
+          defaultValue: 'no-ff',
+          options: [
+            { value: 'no-ff', label: t.mergeStrategyNoFF },
+            { value: 'squash', label: t.mergeStrategySquash },
+            { value: 'ff-only', label: t.mergeStrategyFFOnly },
+          ],
+        },
         label: t.mergeConfirm,
         // Merging is additive and reversible with a revert; red reads as delete.
         danger: false,
-        run: async () => {
+        run: async (_values, strategy) => {
           // The merge must lock exactly the tips the preflight inspected; the
           // cached preview may be older than this preflight result.
           const res: any = await postLong('task/merge', {
@@ -182,6 +191,7 @@ export function useBoardActions(args: UseBoardActionsArgs) {
             switchToBase: !curOnBase,
             restoreTo: true,
             dirtyStrategy: 'refuse',
+            strategy: strategy === 'squash' || strategy === 'ff-only' ? strategy : 'no-ff',
             expectedTip: pf.tipSha || undefined,
             expectedBase: pf.baseSha || undefined,
           })
@@ -203,8 +213,10 @@ export function useBoardActions(args: UseBoardActionsArgs) {
   function runCleanup() {
     if (!selectedTask || busy) return
     const taskId = selectedTask.task.id
-    const dirty = Number(selectedTask.snapshot.worktree && selectedTask.snapshot.worktree.dirtyCount) || 0
-    const ahead = Number(selectedTask.snapshot.worktree && selectedTask.snapshot.worktree.ahead) || 0
+    const snap = selectedTask.snapshot
+    const dirty = Number(snap.worktree && snap.worktree.dirtyCount) || 0
+    const rawAhead = Number(snap.worktree && snap.worktree.ahead) || 0
+    const ahead = snap.merged && !snap.postMergeAhead ? 0 : (snap.merged ? Number(snap.postMergeAhead) || 0 : rawAhead)
     setConfirm({
       title: t.cleanup,
       body: t.boardCleanupConfirm,
@@ -219,7 +231,7 @@ export function useBoardActions(args: UseBoardActionsArgs) {
       checks: [
         { key: 'force', label: t.force, hint: t.cleanupForceHint, disabled: dirty === 0 },
         { key: 'deleteBranch', label: t.deleteBranch, hint: t.cleanupBranchHint },
-        { key: 'forceDeleteBranch', label: t.forceDeleteBranch, hint: t.forceDeleteBranchHint, dependsOn: 'deleteBranch' },
+        { key: 'forceDeleteBranch', label: t.forceDeleteBranch, hint: t.forceDeleteBranchHint, dependsOn: 'deleteBranch', disabled: ahead === 0 },
       ],
       run: async (values) => {
         await postLong('task/cleanup', {
@@ -502,6 +514,129 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     }
   }
 
+  async function runSetup() {
+    if (!selectedTask || busy) return
+    setBusy('setup')
+    try {
+      const res: any = await postLong('task/setup', { id: selectedTask.task.id })
+      const setup = res?.view?.task?.setupResult
+      if (setup && setup.status === 'error') say(t.taskSetupFailed, true)
+      else say(t.taskSetupDone)
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
+  async function runVerify() {
+    if (!selectedTask || busy) return
+    setBusy('verify')
+    try {
+      const res: any = await postLong('task/verify', { id: selectedTask.task.id })
+      const verify = res?.view?.task?.lastVerify
+      if (verify && verify.status === 'error') say(t.taskVerifyFailed, true)
+      else say(t.taskVerifyPassed)
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
+  async function runOpenWorktree(target: 'explorer' | 'terminal' | 'editor') {
+    if (!selectedTask || busy) return
+    setBusy('open-' + target)
+    try {
+      await post('task/open', { id: selectedTask.task.id, target })
+      say(t.openedInExternal)
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function runGitSync(mode: 'merge' | 'rebase' = 'merge') {
+    if (!selectedTask || busy) return
+    setBusy('sync-git')
+    try {
+      const res: any = await postLong('task/sync', { id: selectedTask.task.id, mode })
+      if (res && res.conflict) {
+        const files: string[] = Array.isArray(res.files) ? res.files : []
+        say(String(t.gitSyncConflict).replace('{files}', files.join(', ') || res.message || ''), true)
+        if (selectedTask.task.sessionId) runSyncBaseline(files)
+      } else {
+        say(t.gitSyncDone)
+      }
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
+  async function runPush() {
+    if (!selectedTask || busy) return
+    setBusy('push')
+    try {
+      const res: any = await postLong('task/push', { id: selectedTask.task.id })
+      say(String(t.pushBranchDone).replace('{branch}', String(res?.branch || selectedTask.task.branch)))
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function runCreatePr() {
+    if (!selectedTask || busy) return
+    setBusy('pr')
+    try {
+      const body = buildAcceptanceReport({
+        projectName: projectOfTask ? projectOfTask.project.name : '',
+        task: selectedTask.task,
+        snapshot: selectedTask.snapshot,
+        diff,
+        statusLabel,
+        t,
+      })
+      const res: any = await postLong('task/pr', {
+        id: selectedTask.task.id,
+        title: selectedTask.task.title,
+        body,
+      })
+      const url = String(res?.url || '')
+      if (url) {
+        void copyText(url)
+        say(String(t.createPrDone).replace('{url}', url))
+      } else {
+        say(t.createPrDoneNoUrl)
+      }
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function runAbortSession() {
+    if (!selectedTask || !selectedTask.task.sessionId || busy) return
+    setBusy('abort')
+    try {
+      await abortSessionTurn(remotes, String(selectedTask.task.sessionId))
+      say(t.abortTurnDone)
+    } catch (e: any) {
+      say(String((e && e.message) || t.abortTurnFailed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
   return {
     runAction,
     runCriterion,
@@ -509,6 +644,13 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     runDownloadReport,
     runSaveMeta,
     runTimer,
+    runSetup,
+    runVerify,
+    runOpenWorktree,
+    runGitSync,
+    runPush,
+    runCreatePr,
+    runAbortSession,
     runCleanup,
     runDeleteTask,
     runMergeRestore,

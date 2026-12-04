@@ -1,7 +1,7 @@
 import { React, h } from '../ui'
 import { Banner, Btn, Card, CardHead, Checkbox, CopyBtn, Icon, KV, MenuItem, Modal, Spinner, Stat, BranchCombobox, TextInput } from '../primitives'
 import { useBranchInfo } from '../hooks'
-import { post } from '../context'
+import { getJson, post } from '../context'
 import { copyText, cx, downloadText, relTime } from '../format'
 import { resolveStatus, pendingLabel } from '../status'
 import { boardStatus, boardStatusLabel } from '../model'
@@ -21,7 +21,11 @@ export function ProjectDetail(props: any) {
   const [baseBranch, setBaseBranch] = React.useState(project.baseBranch || '')
   const [dirName, setDirName] = React.useState(project.dirName || '')
   const [branchPrefix, setBranchPrefix] = React.useState(project.branchPrefix || '')
-  const [mergeGateOn, setMergeGateOn] = React.useState(project.mergeGate === 'criteria')
+  const [copyFilesText, setCopyFilesText] = React.useState(Array.isArray(project.copyFiles) ? project.copyFiles.join('\n') : '')
+  const [setupCommand, setSetupCommand] = React.useState(project.setupCommand || '')
+  const [verifyCommand, setVerifyCommand] = React.useState(project.verifyCommand || '')
+  const [mergeGate, setMergeGate] = React.useState(project.mergeGate || 'off')
+  const [orphans, setOrphans] = React.useState(null as any[] | null)
   const branches = useBranchInfo(project.repoPath)
   const [deleteTarget, setDeleteTarget] = React.useState(null as { id: string; name: string; baseBranch: string; total: number } | null)
   const [withTasks, setWithTasks] = React.useState(false)
@@ -85,7 +89,10 @@ export function ProjectDetail(props: any) {
         baseBranch,
         dirName,
         branchPrefix,
-        mergeGate: mergeGateOn ? 'criteria' : 'off',
+        copyFiles: copyFilesText,
+        setupCommand,
+        verifyCommand,
+        mergeGate,
       })
       setMsg(t.saved)
       if (saveTimer.current) window.clearTimeout(saveTimer.current)
@@ -377,9 +384,88 @@ export function ProjectDetail(props: any) {
         h(
           'div',
           { style: { display: 'flex', gap: '8px' } },
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'copy', disabled: busy === 'report', onClick: () => void copyProjectReport() }, t.projectReportCopy),
-          h(Btn, { variant: 'ghost', size: 'sm', icon: 'file', disabled: busy === 'report', onClick: downloadProjectReport }, t.projectReportDownload),
+          h(Btn, { size: 'sm', icon: 'copy', disabled: busy === 'report', onClick: () => void copyProjectReport() }, t.projectReportCopy),
+          h(Btn, { size: 'sm', icon: 'file', disabled: busy === 'report', onClick: downloadProjectReport }, t.projectReportDownload),
         ),
+      ),
+      h(
+        Card,
+        null,
+        h(CardHead, { icon: 'trash', title: t.projectMaintenance }),
+        h('div', { className: 'dshw-hint', style: { marginBottom: '10px' } }, t.projectMaintenanceHint),
+        h(
+          'div',
+          { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+          h(
+            Btn,
+            {
+              size: 'sm',
+              icon: 'trash',
+              disabled: busy !== '' || v.tasks.filter((item: any) => !!item.task.mergedAt && !item.task.cleanedAt).length === 0,
+              onClick: () => {
+                void act('cleanup-merged', async () => {
+                  const res: any = await post('projects/cleanup-merged', { id: project.id, deleteBranch: false })
+                  const n = Array.isArray(res?.cleaned) ? res.cleaned.length : 0
+                  const s = Array.isArray(res?.skipped) ? res.skipped.length : 0
+                  props.notify(
+                    s > 0
+                      ? String(t.projectCleanupMergedPartial).replace('{n}', String(n)).replace('{s}', String(s))
+                      : String(t.projectCleanupMergedDone).replace('{n}', String(n)),
+                  )
+                })
+              },
+            },
+            String(t.projectCleanupMergedBtn).replace('{n}', String(v.tasks.filter((item: any) => !!item.task.mergedAt && !item.task.cleanedAt).length)),
+          ),
+          h(
+            Btn,
+            {
+              size: 'sm',
+              icon: 'search',
+              disabled: busy !== '',
+              onClick: () => {
+                void act('scan-orphans', async () => {
+                  const res: any = await getJson('projects/orphans?id=' + encodeURIComponent(project.id))
+                  const list = Array.isArray(res?.orphans) ? res.orphans : []
+                  setOrphans(list)
+                  if (!list.length) props.notify(t.projectOrphansNone)
+                })
+              },
+            },
+            t.projectScanOrphansBtn,
+          ),
+          orphans && orphans.length > 0
+            ? h(
+                Btn,
+                {
+                  variant: 'danger',
+                  size: 'sm',
+                  icon: 'trash',
+                  disabled: busy !== '',
+                  onClick: () => {
+                    void act('prune-orphans', async () => {
+                      const res: any = await post('projects/prune-orphans', { id: project.id })
+                      const n = Array.isArray(res?.removed) ? res.removed.length : 0
+                      setOrphans([])
+                      props.notify(String(t.projectOrphansPruned).replace('{n}', String(n)))
+                    })
+                  },
+                },
+                String(t.projectPruneOrphansBtn).replace('{n}', String(orphans.length)),
+              )
+            : null,
+        ),
+        orphans
+          ? orphans.length === 0
+            ? h('div', { className: 'dshw-hint', style: { marginTop: '8px' } }, t.projectOrphansNone)
+            : h(
+                'ul',
+                { style: { margin: '8px 0 0', paddingLeft: '18px', fontSize: '12px' } },
+                orphans.map((o: any, i: number) =>
+                  h('li', { key: o.path || i, className: 'dshw-mono' }, o.path + (o.branch ? ` (${o.branch})` : '') + (o.exists ? '' : ' · ' + t.projectOrphanMissing)),
+                ),
+              )
+          : null,
       ),
       h(
         Card,
@@ -496,16 +582,75 @@ export function ProjectDetail(props: any) {
             h(
               'div',
               { className: 'dshw-form-row' },
-              h('div', { className: 'dshw-form-label' }, t.mergeGate),
+              h('label', { htmlFor: 'dshw-project-copy-files' }, t.projectCopyFiles),
               h(
                 'div',
                 null,
-                h(Checkbox, {
-                  className: 'dshw-check',
-                  checked: mergeGateOn,
-                  onChange: (next: boolean) => setMergeGateOn(next),
-                  label: h('span', { className: 'dshw-check-copy' }, t.mergeGateCriteria),
+                h('textarea', {
+                  id: 'dshw-project-copy-files',
+                  className: 'dshw-input dshw-mono',
+                  rows: 3,
+                  value: copyFilesText,
+                  placeholder: '.env\n.env.local',
+                  onChange: (e: any) => setCopyFilesText(e.target.value),
                 }),
+                h('div', { className: 'dshw-hint' }, t.projectCopyFilesHint),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dshw-form-row' },
+              h('label', { htmlFor: 'dshw-project-setup-cmd' }, t.projectSetupCommand),
+              h(
+                'div',
+                null,
+                h('input', {
+                  id: 'dshw-project-setup-cmd',
+                  className: 'dshw-input dshw-mono',
+                  value: setupCommand,
+                  placeholder: 'npm ci',
+                  onChange: (e: any) => setSetupCommand(e.target.value),
+                }),
+                h('div', { className: 'dshw-hint' }, t.projectSetupCommandHint),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dshw-form-row' },
+              h('label', { htmlFor: 'dshw-project-verify-cmd' }, t.projectVerifyCommand),
+              h(
+                'div',
+                null,
+                h('input', {
+                  id: 'dshw-project-verify-cmd',
+                  className: 'dshw-input dshw-mono',
+                  value: verifyCommand,
+                  placeholder: 'npm test',
+                  onChange: (e: any) => setVerifyCommand(e.target.value),
+                }),
+                h('div', { className: 'dshw-hint' }, t.projectVerifyCommandHint),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'dshw-form-row' },
+              h('label', { htmlFor: 'dshw-project-merge-gate' }, t.mergeGate),
+              h(
+                'div',
+                null,
+                h(
+                  'select',
+                  {
+                    id: 'dshw-project-merge-gate',
+                    className: 'dshw-input',
+                    value: mergeGate,
+                    onChange: (e: any) => setMergeGate(e.target.value),
+                  },
+                  h('option', { value: 'off' }, t.mergeGateOff),
+                  h('option', { value: 'criteria' }, t.mergeGateCriteria),
+                  h('option', { value: 'verify' }, t.mergeGateVerify),
+                  h('option', { value: 'both' }, t.mergeGateBoth),
+                ),
                 h('div', { className: 'dshw-hint' }, t.mergeGateHint),
               ),
             ),

@@ -84,11 +84,20 @@ export async function buildMergePreflight(
   if (ahead === 0) push('nothing-ahead', '没有领先基线的提交，无需合并')
 
   const project = task.projectId ? ctx.store.getProject(task.projectId) : undefined
-  if (!task.mergedAt && project?.mergeGate === 'criteria') {
+  const gate = project?.mergeGate || 'off'
+  if (!task.mergedAt && (gate === 'criteria' || gate === 'both')) {
     const standard = normalizeCriteria(task.acceptanceCriteria)
     const marked = new Set(task.checkedCriteria || [])
     const missing = standard.filter((item) => !marked.has(item)).length
     if (missing > 0) push('criteria-incomplete', `还有 ${missing} 项验收标准未核对；请先在概览中逐项核对，或关闭该项目的合并门禁`)
+  }
+  if (!task.mergedAt && (gate === 'verify' || gate === 'both') && project?.verifyCommand?.trim()) {
+    const lv = task.lastVerify
+    if (!lv || lv.status !== 'ok') {
+      push('verify-incomplete', '尚未通过项目验收命令；请先在概览中运行验收命令并通过后再合并')
+    } else if (tipSha && lv.headSha !== tipSha) {
+      push('verify-incomplete', '任务分支已有新提交，需要重新运行验收命令并通过后再合并')
+    }
   }
 
   const wtDirty = await dirtySummary(ctx, task.worktreePath)

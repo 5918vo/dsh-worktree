@@ -17,6 +17,12 @@ export interface ConfirmCheck {
   dependsOn?: string
 }
 
+export interface ConfirmSelect {
+  label: string
+  options: Array<{ value: string; label: string }>
+  defaultValue: string
+}
+
 export interface ConfirmState {
   title: string
   body: string
@@ -27,13 +33,15 @@ export interface ConfirmState {
   label: string
   danger?: boolean
   checks?: ConfirmCheck[]
+  /** Optional single-select control (e.g. merge strategy). */
+  select?: ConfirmSelect
   /** Long pre-formatted text (e.g. the exact prompt to be sent). */
   pre?: string
   /** Label override for the primary button, computed from the ticked checks. */
   labelFor?: (values: Record<string, boolean>) => string
   /** Failure from the last attempt; the dialog stays open until it is fixed. */
   error?: string
-  run: (values: Record<string, boolean>) => Promise<void> | void
+  run: (values: Record<string, boolean>, selected?: string) => Promise<void> | void
 }
 
 export interface ConfirmDetail {
@@ -58,12 +66,13 @@ export interface ConfirmDialogProps {
   label: string
   danger?: boolean
   checks?: ConfirmCheck[]
+  select?: ConfirmSelect
   pre?: string
   labelFor?: (values: Record<string, boolean>) => string
   error?: string
   busy: boolean
   onCancel: () => void
-  onConfirm: (values: Record<string, boolean>) => void
+  onConfirm: (values: Record<string, boolean>, selected?: string) => void
 }
 
 export function ConfirmDialog(props: ConfirmDialogProps) {
@@ -74,6 +83,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     for (const c of checks) init[c.key] = !!c.checked
     return init
   })
+  const [selected, setSelected] = React.useState(() => (props.select ? props.select.defaultValue : ''))
   const enabled = (c: ConfirmCheck) => !c.dependsOn || !!values[c.dependsOn]
   const rootRef = React.useRef(null)
   const cancelRef = React.useRef(null)
@@ -129,6 +139,16 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             h('span', { className: 'dshwd-kv-k' }, d.label),
             h('span', { className: 'dshwd-kv-v' + (d.mono ? ' dshwd-mono' : ''), title: d.value }, d.value))))
           : null,
+      props.select
+        ? h('label', { className: 'dshwd-kv', style: { marginTop: '8px', alignItems: 'center' } },
+          h('span', { className: 'dshwd-kv-k' }, props.select.label),
+          h('select', {
+            className: 'dshwd-select',
+            value: selected,
+            disabled: props.busy,
+            onChange: (e: any) => setSelected(e.target.value),
+          }, props.select.options.map((opt) => h('option', { key: opt.value, value: opt.value }, opt.label))))
+        : null,
       checks.length
         ? h('div', { className: 'dshwd-check-list' }, checks.map((c) => {
           const allowed = enabled(c) && !c.disabled
@@ -152,7 +172,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         h('button', {
           className: 'dshwd-btn ' + (props.danger ? 'dshwd-btn-danger' : 'dshwd-btn-cta'),
           disabled: props.busy,
-          onClick: () => props.onConfirm(values),
+          onClick: () => props.onConfirm(values, selected),
         }, props.busy ? t.working : label)))))
 }
 

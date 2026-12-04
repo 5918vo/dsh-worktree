@@ -24,6 +24,28 @@ export function registerSystemRoutes(router: HttpRouter, app: App): void {
     sendJson(res, 200, { config: app.config, environment: await app.runtime.environment() })
   })
 
+  router.add('events', 'GET', async (req, res) => {
+    router.requireToken(req)
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    })
+    res.write(`event: ready\ndata: ${JSON.stringify({ at: Date.now() })}\n\n`)
+    router.sseClients.add(res)
+    const keepalive = setInterval(() => {
+      try { res.write(': ping\n\n') } catch { router.sseClients.delete(res) }
+    }, 25_000)
+    keepalive.unref?.()
+    const cleanup = () => {
+      clearInterval(keepalive)
+      router.sseClients.delete(res)
+    }
+    req.on?.('close', cleanup)
+    res.on?.('close', cleanup)
+  })
+
   // Recents reveal absolute paths from this machine, so they require the board token.
   router.add('recents', 'GET', async (req, res) => {
     router.requireToken(req)

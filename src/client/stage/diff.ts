@@ -5,6 +5,24 @@ import type { StageProps } from './types'
 export function Diff(props: StageProps) {
   const { t } = props
   const [activeFile, setActiveFile] = React.useState('')
+  const [replyFile, setReplyFile] = React.useState('')
+  const [replyText, setReplyText] = React.useState('')
+  const [replySending, setReplySending] = React.useState(false)
+  const canFeedback = !!(props.onSendPrompt && props.sessionId && !props.pendingKind)
+  const submitFeedback = async (path: string) => {
+    const note = replyText.trim()
+    if (!note || !props.onSendPrompt || replySending) return
+    setReplySending(true)
+    try {
+      await props.onSendPrompt(String(t.diffFeedbackTemplate).replace('{path}', path).replace('{note}', note))
+      setReplyText('')
+      setReplyFile('')
+    } catch {
+      /* toast handled by board */
+    } finally {
+      setReplySending(false)
+    }
+  }
 
   if (props.diffError) {
     return h(
@@ -73,8 +91,9 @@ export function Diff(props: StageProps) {
       'div',
       { className: 'dshwd-diff-main' },
       sourceHint,
-      visibleFiles.map((file, i) =>
-        h(
+      visibleFiles.map((file, i) => {
+        const open = replyFile === file.path
+        return h(
           'div',
           { className: 'dshwd-diff-box', key: file.path + i },
           h(
@@ -83,12 +102,56 @@ export function Diff(props: StageProps) {
             h('span', { className: 'dshwd-mono' }, file.path),
             h(
               'span',
-              { className: 'dshwd-mono' },
-              h('span', { className: 'dshwd-text-ok' }, `+${file.additions}`),
-              ' ',
-              h('span', { className: 'dshwd-text-err' }, `-${file.deletions}`),
+              { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
+              h(
+                'span',
+                { className: 'dshwd-mono' },
+                h('span', { className: 'dshwd-text-ok' }, `+${file.additions}`),
+                ' ',
+                h('span', { className: 'dshwd-text-err' }, `-${file.deletions}`),
+              ),
+              canFeedback && !open
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'dshwd-btn dshwd-btn-mini',
+                      onClick: () => {
+                        setReplyFile(file.path)
+                        setReplyText('')
+                      },
+                    },
+                    t.diffFeedbackBtn,
+                  )
+                : null,
             ),
           ),
+          open
+            ? h(
+                'div',
+                { style: { padding: '8px 10px', borderBottom: '1px solid var(--line)', background: 'var(--bg-elevated)' } },
+                h('textarea', {
+                  className: 'dshwd-textarea',
+                  rows: 2,
+                  value: replyText,
+                  disabled: replySending,
+                  placeholder: String(t.diffFeedbackPlaceholder).replace('{path}', file.path),
+                  onChange: (e: any) => setReplyText(e.target.value),
+                  onKeyDown: (e: any) => {
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                      e.preventDefault()
+                      void submitFeedback(file.path)
+                    }
+                  },
+                }),
+                h(
+                  'div',
+                  { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '6px' } },
+                  h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: replySending, onClick: () => setReplyFile('') }, t.cancel),
+                  h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-cta dshwd-btn-mini', disabled: replySending || !replyText.trim(), onClick: () => void submitFeedback(file.path) }, t.diffFeedbackSend),
+                ),
+              )
+            : null,
           h(
             'pre',
             { style: { margin: 0 } },
@@ -98,8 +161,8 @@ export function Diff(props: StageProps) {
                 h('div', { key: j, className: 'dshwd-diff-line dshwd-' + diffLineKind(line) }, line || ' '),
               ),
           ),
-        ),
-      ),
+        )
+      }),
       props.diff.truncated ? h('div', { className: 'dshwd-hint' }, props.diff.reason || t.boardDiffTruncated) : null,
     ),
   )

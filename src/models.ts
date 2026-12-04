@@ -69,10 +69,31 @@ export interface Project {
   branchPrefix?: string
   /**
    * Merge gate: `criteria` refuses to merge while acceptance criteria are
-   * unchecked. Omitted/`off` keeps the historical behaviour.
+   * unchecked; `verify` requires the latest verify command to pass on HEAD;
+   * `both` enforces both. Omitted/`off` keeps the historical behaviour.
    */
-  mergeGate?: 'off' | 'criteria'
+  mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
+  /** Relative paths copied from the main repo into each new worktree (e.g. `.env`). */
+  copyFiles?: string[]
+  /** Optional shell command run inside a new worktree after creation. */
+  setupCommand?: string
+  /** Optional verification command (e.g. `npm test`) run inside a worktree. */
+  verifyCommand?: string
   createdAt: number
+}
+
+/** Result of running a project-configured shell command inside a worktree. */
+export interface TaskCommandResult {
+  status: 'ok' | 'error'
+  command: string
+  exitCode: number | null
+  output: string
+  at: number
+}
+
+/** Result of running a project verification command against a specific HEAD. */
+export interface TaskVerifyResult extends TaskCommandResult {
+  headSha: string
 }
 
 export type TaskStatus =
@@ -119,6 +140,12 @@ export interface WorktreeTask {
   workMs?: number
   /** Start of the currently running timer (ms); absent means the timer is idle. */
   workStartedAt?: number
+  /** Files copied from the main repo when this worktree was initialized. */
+  copiedFiles?: string[]
+  /** Outcome of the project's setupCommand when run for this worktree. */
+  setupResult?: TaskCommandResult
+  /** Outcome of the latest project verifyCommand run for this worktree. */
+  lastVerify?: TaskVerifyResult
   /** Optional per-task acceptance criteria (one trimmed line per item). */
   acceptanceCriteria?: string[]
   /** Verified criterion texts; intersected with acceptanceCriteria for display. */

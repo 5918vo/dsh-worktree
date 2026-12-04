@@ -190,6 +190,7 @@ export function registerTaskRoutes(router: HttpRouter, app: App): void {
       const id = String(body.id || '')
       try {
         await fn(id, body)
+        router.emitChange(`task-${name}`)
         const task = app.store.getTask(id)
         const warning = app.runtime.takeWarning(id)
         const partial = app.runtime.takePartial(id)
@@ -225,9 +226,12 @@ export function registerTaskRoutes(router: HttpRouter, app: App): void {
       restoreAfter: body.restoreAfter !== undefined ? body.restoreAfter === true : body.restoreTo !== false,
       expectedTip: body.expectedTip ? String(body.expectedTip) : undefined,
       expectedBase: body.expectedBase ? String(body.expectedBase) : undefined,
+      strategy: body.strategy === 'squash' || body.strategy === 'ff-only' ? body.strategy : 'no-ff',
       dirtyStrategy: body.dirtyStrategy === 'stash' ? 'stash' : 'refuse',
     }),
   )
+  registerTaskAction('setup', (id) => app.runtime.runTaskSetup(id))
+  registerTaskAction('verify', (id) => app.runtime.runTaskVerify(id))
   registerTaskAction('merge-restore', (id) => app.runtime.restoreAfterMerge(id))
   registerTaskAction('cleanup', (id, body) =>
     app.runtime.cleanup(id, {
@@ -252,4 +256,59 @@ export function registerTaskRoutes(router: HttpRouter, app: App): void {
     app.runtime.updateTaskMeta(id, pickTaskMetaPatch(body))
   })
   registerTaskAction('delete', (id) => app.runtime.delete(id))
+
+  router.add('task/open', 'POST', async (req, res) => {
+    router.requireToken(req)
+    const body = await readJson(req)
+    try {
+      const target = body.target === 'explorer' || body.target === 'terminal' || body.target === 'editor' ? body.target : 'explorer'
+      const result = await app.runtime.openWorktree(String(body.id || ''), target, body.editor ? String(body.editor) : undefined)
+      sendJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendTaskError(res, error)
+    }
+  })
+
+  router.add('task/sync', 'POST', async (req, res) => {
+    router.requireToken(req)
+    const body = await readJson(req)
+    try {
+      const mode = body.mode === 'rebase' ? 'rebase' : 'merge'
+      const result = await app.runtime.syncBaseline(String(body.id || ''), { mode })
+      router.emitChange('task-sync')
+      sendJson(res, 200, result)
+    } catch (error) {
+      sendTaskError(res, error)
+    }
+  })
+
+  router.add('task/push', 'POST', async (req, res) => {
+    router.requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.pushTask(String(body.id || ''), {
+        remote: body.remote ? String(body.remote) : undefined,
+        forceWithLease: !!body.forceWithLease,
+      })
+      sendJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendTaskError(res, error)
+    }
+  })
+
+  router.add('task/pr', 'POST', async (req, res) => {
+    router.requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.createTaskPr(String(body.id || ''), {
+        title: body.title ? String(body.title) : undefined,
+        body: typeof body.body === 'string' ? body.body : undefined,
+        draft: !!body.draft,
+        remote: body.remote ? String(body.remote) : undefined,
+      })
+      sendJson(res, 200, { ok: true, ...result })
+    } catch (error) {
+      sendTaskError(res, error)
+    }
+  })
 }

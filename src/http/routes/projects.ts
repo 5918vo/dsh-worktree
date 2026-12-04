@@ -37,8 +37,12 @@ export function registerProjectRoutes(router: HttpRouter, app: App): void {
         baseBranch: body.baseBranch === undefined ? undefined : String(body.baseBranch),
         dirName: body.dirName === undefined ? undefined : String(body.dirName),
         branchPrefix: body.branchPrefix === undefined ? undefined : String(body.branchPrefix),
-        mergeGate: body.mergeGate === undefined ? undefined : (String(body.mergeGate) as 'off' | 'criteria'),
+        mergeGate: body.mergeGate === undefined ? undefined : (String(body.mergeGate) as 'off' | 'criteria' | 'verify' | 'both'),
+        copyFiles: body.copyFiles === undefined ? undefined : (Array.isArray(body.copyFiles) ? body.copyFiles.map(String) : String(body.copyFiles)),
+        setupCommand: body.setupCommand === undefined ? undefined : String(body.setupCommand),
+        verifyCommand: body.verifyCommand === undefined ? undefined : String(body.verifyCommand),
       })
+      router.emitChange('project-update')
       sendJson(res, 200, { project })
     } catch (error) {
       sendTaskError(res, error, false)
@@ -49,16 +53,50 @@ export function registerProjectRoutes(router: HttpRouter, app: App): void {
     router.requireToken(req)
     const body = await readJson(req)
     try {
-      sendJson(
-        res,
-        200,
-        await app.runtime.deleteProject(String(body.id || ''), {
-          withTasks: !!body.withTasks,
-          withWorktrees: body.withWorktrees === undefined ? true : !!body.withWorktrees,
-        }),
-      )
+      const result = await app.runtime.deleteProject(String(body.id || ''), {
+        withTasks: !!body.withTasks,
+        withWorktrees: body.withWorktrees === undefined ? true : !!body.withWorktrees,
+      })
+      router.emitChange('project-delete')
+      sendJson(res, 200, result)
     } catch (error) {
       sendTaskError(res, error, false)
+    }
+  })
+
+  router.add('projects/cleanup-merged', 'POST', async (req, res) => {
+    router.requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.cleanupMergedTasks(String(body.id || ''), {
+        deleteBranch: !!body.deleteBranch,
+      })
+      router.emitChange('project-cleanup-merged')
+      sendJson(res, 200, result)
+    } catch (error) {
+      sendTaskError(res, error)
+    }
+  })
+
+  router.add('projects/orphans', 'GET', async (req, res) => {
+    router.requireToken(req)
+    try {
+      const orphans = await app.runtime.scanOrphanWorktrees(queryParam(req, 'id'))
+      sendJson(res, 200, { orphans })
+    } catch (error) {
+      sendTaskError(res, error)
+    }
+  })
+
+  router.add('projects/prune-orphans', 'POST', async (req, res) => {
+    router.requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.pruneOrphanWorktrees(String(body.id || ''))
+      router.emitChange('project-prune-orphans')
+      sendJson(res, 200, result)
+    } catch (error) {
+      sendTaskError(res, error)
     }
   })
 }

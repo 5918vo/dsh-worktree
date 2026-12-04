@@ -11,11 +11,24 @@ export const api = (p: string) => `/dsh-worktree/api/${p}`
 
 // Board-wide auth token, auto-refreshed on 401/403 (e.g. after a host restart).
 let boardToken: string | null = null
+let tokenInFlight: Promise<string> | null = null
 
 async function fetchBoardToken(): Promise<string> {
-  const r = await sendJsonRaw('session', { sessionId: 'worktree-board' }, 'POST')
-  boardToken = String(r.token || '')
-  return boardToken
+  if (tokenInFlight) return tokenInFlight
+  tokenInFlight = sendJsonRaw('session', { sessionId: 'worktree-board' }, 'POST')
+    .then((r) => {
+      boardToken = String(r.token || '')
+      return boardToken
+    })
+    .finally(() => {
+      tokenInFlight = null
+    })
+  return tokenInFlight
+}
+
+/** Return the current board auth token (minting one if needed), e.g. for SSE. */
+export async function getBoardToken(): Promise<string> {
+  return boardToken || fetchBoardToken()
 }
 
 async function withToken<T>(fn: (token: string) => Promise<T>): Promise<T> {

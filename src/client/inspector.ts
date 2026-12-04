@@ -30,8 +30,16 @@ export interface InspectorProps {
   narrow?: boolean
   onClose?: () => void
   onCopy: (text: string) => void
+  /** Open the worktree in a local external tool (terminal / explorer / editor). */
+  onOpenWorktree?: (target: 'explorer' | 'terminal' | 'editor') => void
   /** Send the base-sync instruction for the given preview files. */
   onSyncBaseline: (files: string[]) => void
+  /** Directly merge/rebase base into the task worktree via git. */
+  onGitSync?: (mode: 'merge' | 'rebase') => void
+  /** Push the task branch to remote. */
+  onPush?: () => void
+  /** Push and create a GitHub PR via `gh`. */
+  onCreatePr?: () => void
   onArchive: () => void
   onUnarchive: () => void
   onCleanup: () => void
@@ -51,9 +59,11 @@ export function Inspector(props: InspectorProps) {
   const error = state.phase === 'error' ? state.message : ''
   const merged = (snap.merged === true) || snap.status === 'merged' || (snap.status === 'cleaned' && !!task.mergedAt)
   const cleaned = snap.status === 'cleaned'
-  // The blocker list is owned by the stage: showing it here too repeated the
-  // same sentence twice. The summary still reflects the same gate reasons.
-  const gateBlocked = Array.isArray(props.mergeReasons) && props.mergeReasons.length > 0
+  // Only treat merge gate reasons as "blocked" when the task actually has
+  // commits eligible for merging; merged, cleaned or no-commit tasks show
+  // their true status instead of a false alarm.
+  const mergeApplicable = !cleaned && !(merged && !snap.postMergeAhead) && (Number(snap.worktree && snap.worktree.ahead) > 0 || Number(snap.postMergeAhead) > 0)
+  const gateBlocked = mergeApplicable && Array.isArray(props.mergeReasons) && props.mergeReasons.length > 0
   // A busy or stashed task must not lose its worktree/record from under it.
   const agentBusy = props.running || !!props.pending
   const reviewing = snap.status === 'reviewing'
@@ -93,6 +103,14 @@ export function Inspector(props: InspectorProps) {
       risk
         ? h('span', { className: 'dshwd-chip' + (risk.tone === 'err' ? ' dshwd-err' : risk.tone === 'warn' ? ' dshwd-warn' : '') }, risk.label)
         : null,
+      canSync && props.onGitSync && !cleaned && dirty === 0 && !agentBusy
+        ? h('button', {
+          className: 'dshwd-btn dshwd-btn-mini',
+          disabled: props.busy !== '',
+          title: t.gitSyncHint,
+          onClick: () => props.onGitSync!('merge'),
+        }, props.busy === 'sync-git' ? t.syncingBaseline : t.gitSyncBtn)
+        : null,
       canSync
         ? h('button', {
           className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
@@ -104,6 +122,14 @@ export function Inspector(props: InspectorProps) {
             else props.onSyncBaseline(riskFiles)
           },
         }, manualSync ? t.syncManual : syncing ? t.syncingBaseline : t.syncBaseline)
+        : null,
+      canSync && props.onGitSync && !cleaned && dirty === 0 && !agentBusy
+        ? h('button', {
+          className: 'dshwd-btn dshwd-btn-mini',
+          disabled: props.busy !== '',
+          title: t.gitSyncHint,
+          onClick: () => props.onGitSync!('merge'),
+        }, props.busy === 'sync-git' ? t.syncingBaseline : t.gitSyncBtn)
         : null,
       canSync && manualSync
         ? h('div', { style: { flexBasis: '100%', fontSize: '11px', color: 'var(--text-3)', lineHeight: '1.5' } }, t.syncManualHint)
@@ -169,6 +195,25 @@ export function Inspector(props: InspectorProps) {
         : null,
       previewNoCheck(preview)
         ? h('div', { className: 'dshwd-hint', style: { marginTop: '6px' } }, t.mergePreviewNoCheck)
+        : null,
+      !cleaned && (props.onPush || props.onCreatePr)
+        ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
+          props.onPush
+            ? h('button', {
+              type: 'button',
+              className: 'dshwd-btn dshwd-btn-mini',
+              disabled: props.busy !== '' || !task.branch,
+              onClick: props.onPush,
+            }, props.busy === 'push' ? t.pushingBranch : t.pushBranchBtn)
+            : null,
+          props.onCreatePr
+            ? h('button', {
+              type: 'button',
+              className: 'dshwd-btn dshwd-btn-mini',
+              disabled: props.busy !== '' || !task.branch || merged,
+              onClick: props.onCreatePr,
+            }, props.busy === 'pr' ? t.creatingPr : t.createPrBtn)
+            : null)
         : null),
 
     h('section', { className: 'dshwd-insp-sec' },
@@ -221,7 +266,13 @@ export function Inspector(props: InspectorProps) {
               title: t.copyWorktree,
               'aria-label': t.copyWorktree,
               onClick: () => props.onCopy(task.worktreePath),
-            }, '⧉')))),
+            }, '⧉'))),
+      !cleaned && props.onOpenWorktree
+        ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('terminal') }, t.openInTerminal),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('explorer') }, t.openInExplorer),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('editor') }, t.openInEditor))
+        : null),
 
     h('section', { className: 'dshwd-insp-sec' },
       h('div', { className: 'dshwd-insp-title' }, t.lifecycle),

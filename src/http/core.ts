@@ -55,7 +55,12 @@ export function readJson(req: any): Promise<any> {
     })
     req.on('end', () => {
       try {
-        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {})
+        const parsed = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          reject(Object.assign(new Error('请求体必须为 JSON 对象'), { status: 400 }))
+          return
+        }
+        resolve(parsed)
       } catch {
         reject(Object.assign(new Error('请求体不是合法 JSON'), { status: 400 }))
       }
@@ -86,11 +91,24 @@ export function sendTaskError(res: any, error: unknown, includeCode = true): voi
 
 export class HttpRouter {
   private readonly table = new Map<string, Map<string, RouteHandler>>()
+  readonly sseClients = new Set<any>()
 
   constructor(private readonly app: App) {}
 
+  emitChange(reason = 'mutation'): void {
+    if (this.sseClients.size === 0) return
+    const payload = `event: changed\ndata: ${JSON.stringify({ reason, at: Date.now() })}\n\n`
+    for (const res of [...this.sseClients]) {
+      try {
+        res.write(payload)
+      } catch {
+        this.sseClients.delete(res)
+      }
+    }
+  }
+
   requireToken(req: any): void {
-    const token = header(req, 'x-dsh-worktree-token')
+    const token = header(req, 'x-dsh-worktree-token') || queryParam(req, 'token')
     if (!token || !this.app.tokens.has(token)) {
       throw Object.assign(new Error('工作台 token 无效或已过期'), { status: 403, code: 'bad-token' })
     }

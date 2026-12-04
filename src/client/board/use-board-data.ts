@@ -7,7 +7,7 @@
  */
 
 import { React } from '../ui'
-import { appCtx, getJson, post, bindSession } from '../context'
+import { api, appCtx, getBoardToken, getJson, post, bindSession } from '../context'
 import { visibleProjectViews } from '../board-data'
 import { createPreviewController, previewAppliesTo, shouldPollPreview } from '../merge-preview'
 import { buildHistoryEntries } from '../timeline'
@@ -103,6 +103,34 @@ export function useBoardData(args: UseBoardDataArgs) {
     }
   }, [])
 
+  // Subscribe to Server-Sent Events (SSE) for instant cross-window updates.
+  // While SSE is live, relax fallback polling to 15s (still catches external
+  // CLI git changes while cutting idle poll traffic by ~4x).
+  const sseLive = React.useRef(false)
+  React.useEffect(() => {
+    if (typeof EventSource === 'undefined') return undefined
+    let closed = false
+    let es: EventSource | null = null
+    void getBoardToken().then((token) => {
+      if (closed || !token) return
+      try {
+        es = new EventSource(api('events?token=' + encodeURIComponent(token)))
+        es.onopen = () => { sseLive.current = true }
+        es.onerror = () => { sseLive.current = false }
+        es.addEventListener('changed', () => {
+          if (!document.hidden) void refresh()
+        })
+      } catch {
+        sseLive.current = false
+      }
+    }).catch(() => {})
+    return () => {
+      closed = true
+      sseLive.current = false
+      if (es) es.close()
+    }
+  }, [refresh])
+
   // Background polling with exponential backoff on network errors.
   React.useEffect(() => {
     let cancelled = false
@@ -111,7 +139,8 @@ export function useBoardData(args: UseBoardDataArgs) {
       if (cancelled) return
       if (!document.hidden) await refresh()
       if (cancelled) return
-      const delay = failures.current ? Math.min(30000, POLL_MS * Math.pow(2, Math.min(failures.current, 3))) : POLL_MS
+      const baseDelay = sseLive.current ? Math.max(POLL_MS, 15000) : POLL_MS
+      const delay = failures.current ? Math.min(30000, POLL_MS * Math.pow(2, Math.min(failures.current, 3))) : baseDelay
       timer = window.setTimeout(tick, delay)
     }
     void tick()
@@ -359,8 +388,10 @@ export function useBoardData(args: UseBoardDataArgs) {
   }, [liveSessionId])
   const liveValues = live && live.sessionId === liveSessionId ? live.values : null
 
-  // Diff is versioned by HEAD, so a commit refresh invalidates the fetched patch.
+  // Diff is versioned by HEAD and dirtyCount, so both commits and uncommitted
+  // edits invalidate the fetched patch.
   const headSha = selectedTask ? branchHeadSha(selectedTask.task, selectedTask.snapshot) : ''
+  const dirtyCount = selectedTask && selectedTask.snapshot.worktree ? Number(selectedTask.snapshot.worktree.dirtyCount) || 0 : 0
   React.useEffect(() => {
     if (!selectedTask) { setDiff(null); setDiffError(''); setDiffLoading(false); return }
     let cancelled = false
@@ -379,7 +410,7 @@ export function useBoardData(args: UseBoardDataArgs) {
         setDiffLoading(false)
       })
     return () => { cancelled = true }
-  }, [selectedTask && selectedTask.task.id, headSha, diffTick])
+  }, [selectedTask && selectedTask.task.id, headSha, dirtyCount, diffTick])
 
   // Merge preflight for the inspector. Poll only while the task can still move.
   React.useEffect(() => {

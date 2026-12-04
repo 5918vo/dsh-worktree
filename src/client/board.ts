@@ -798,6 +798,11 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           onSaveMeta: actions.runSaveMeta,
           onTimer: actions.runTimer,
           metaBusy: !!busy,
+          projectSetupCommand: projectOfTask.project.setupCommand,
+          projectVerifyCommand: projectOfTask.project.verifyCommand,
+          onRunSetup: actions.runSetup,
+          onRunVerify: actions.runVerify,
+          commandBusy: busy,
           dependencyItems,
           dependencyOptions,
           onCopyReport: actions.runCopyReport,
@@ -809,6 +814,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           live,
           sessionId,
           onOpenSession: () => { if (!openNativeSession(sessionId)) say(t.openSessionFailed, true) },
+          onAbortSession: actions.runAbortSession,
           onStartSession: () => actions.runAction(selectedTask.task.sessionId ? 'open' : 'start'),
           diff,
           diffLoading,
@@ -886,7 +892,11 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           narrow,
           onClose: () => setDrawers(closeDrawer({ railHidden, inspectorHidden }, 'inspector')),
           onCopy: (text: string) => { copyText(text); say(t.copied) },
+          onOpenWorktree: actions.runOpenWorktree,
           onSyncBaseline: actions.runSyncBaseline,
+          onGitSync: actions.runGitSync,
+          onPush: actions.runPush,
+          onCreatePr: actions.runCreatePr,
           onArchive: () => actions.archiveTask(false),
           onUnarchive: () => actions.archiveTask(true),
           onCleanup: actions.runCleanup,
@@ -956,6 +966,8 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       title: confirm.title,
       body: confirm.body,
       details: confirm.details,
+      sections: confirm.sections,
+      select: confirm.select,
       pre: confirm.pre,
       label: confirm.label,
       danger: !!confirm.danger,
@@ -964,10 +976,10 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       error: confirm.error,
       busy: !!busy,
       onCancel: () => setConfirm(null),
-      onConfirm: (values: Record<string, boolean>) => {
+      onConfirm: (values: Record<string, boolean>, selected?: string) => {
         if (!confirm.run) return
         setBusy('confirm')
-        Promise.resolve(confirm.run(values || {}))
+        Promise.resolve(confirm.run(values || {}, selected))
           .then(() => setConfirm(null))
           .catch((e: any) => {
             // A 409 (new blocker, dirty tree) must not throw the dialog away:
