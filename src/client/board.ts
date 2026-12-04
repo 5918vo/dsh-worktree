@@ -664,6 +664,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           live,
           sessionId,
           onOpenSession: () => { if (!openNativeSession(sessionId)) say(t.openSessionFailed, true) },
+          onAbortSession: actions.runAbortSession,
           onStartSession: () => actions.runAction(selectedTask.task.sessionId ? 'open' : 'start'),
           diff,
           diffLoading,

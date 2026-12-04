@@ -58,3 +58,23 @@ export async function startTask(remotes: any, task: any, projectName: string): P
   }
   return bindSession(remotes, task, projectName, true)
 }
+
+/**
+ * Request the host session controller to abort/interrupt the currently running
+ * turn of `sessionId`. Checks the common method names defensively so the
+ * workbench degrades gracefully on older host builds.
+ */
+export async function abortSessionTurn(remotes: any, sessionId: string): Promise<void> {
+  const session = remotes && remotes.session
+  if (!session || !sessionId) throw new Error('abort unsupported')
+  const fn = typeof session.abort === 'function' ? session.abort
+    : typeof session.cancel === 'function' ? session.cancel
+      : typeof session.stop === 'function' ? session.stop
+        : null
+  if (!fn) throw new Error('abort unsupported')
+  const res = await fn.call(session, { sessionId: String(sessionId) })
+  if (res && res.ok === false) {
+    const err = res.error
+    throw new Error(String((err && (err.message || err.code)) || 'abort failed'))
+  }
+}

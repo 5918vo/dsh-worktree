@@ -809,5 +809,8 @@
   "projectPruneOrphansBtn": "清理全部残留（{n}）",
   "projectOrphansNone": "未发现不在台账里的残留 worktree。",
   "projectOrphansPruned": "已清理 {n} 个残留 worktree 并执行 git worktree prune",
-  "projectOrphanMissing": "目录已缺失"
+  "projectOrphanMissing": "目录已缺失",
+  "abortTurn": "中止当前轮次",
+  "abortTurnSent": "已请求中止当前会话轮次",
+  "abortTurnUnsupported": "当前宿主版本暂不支持在工作台内直接中止，请打开原生会话中止"
 }

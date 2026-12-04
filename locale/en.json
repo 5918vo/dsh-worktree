@@ -809,5 +809,8 @@
   "projectPruneOrphansBtn": "Prune orphans ({n})",
   "projectOrphansNone": "No orphan worktrees found.",
   "projectOrphansPruned": "Removed {n} orphan worktree(s) and pruned git metadata",
-  "projectOrphanMissing": "directory missing"
+  "projectOrphanMissing": "directory missing",
+  "abortTurn": "Abort turn",
+  "abortTurnSent": "Requested to abort the active session turn",
+  "abortTurnUnsupported": "Direct abort is not supported by this host build; open the native session to abort"
 }

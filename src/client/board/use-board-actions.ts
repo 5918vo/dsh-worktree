@@ -5,7 +5,7 @@
  */
 
 import { getJson, post, postLong } from '../context'
-import { openNativeSession, sendSessionPrompt, startTask } from '../actions'
+import { openNativeSession, sendSessionPrompt, startTask, abortSessionTurn } from '../actions'
 import { SYNC_BUSY, mergeDialogSections, syncPromptText } from '../review-surfaces'
 import type { BoardAction } from '../model'
 import { cleanupPrimaryLabel, criteria, criteriaProgress, mergeGateMissing, switchConfirmText } from '../model'
@@ -595,6 +595,21 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     }
   }
 
+  async function runAbortSession() {
+    if (!selectedTask || !selectedTask.task.sessionId || busy) return
+    setBusy('abort')
+    try {
+      await abortSessionTurn(remotes, String(selectedTask.task.sessionId))
+      say(t.abortTurnSent)
+    } catch (e: any) {
+      const msg = String((e && e.message) || '')
+      say(msg === 'abort unsupported' ? t.abortTurnUnsupported : msg || t.failed, true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
   return {
     runAction,
     runCriterion,
@@ -607,6 +622,7 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     runPush,
     runCreatePr,
     runGitSync,
+    runAbortSession,
     runCleanup,
     runDeleteTask,
     runMergeRestore,

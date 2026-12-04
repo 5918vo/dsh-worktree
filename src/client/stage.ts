@@ -59,6 +59,7 @@ export interface StageProps {
   live?: any
   sessionId: string
   onOpenSession: () => void
+  onAbortSession?: () => void
   onStartSession: () => void
   diff: TaskDiff | null
   diffLoading: boolean
@@ -742,6 +743,14 @@ function Live(props: StageProps) {
           className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
           onClick: () => setShowAll((v: boolean) => !v),
         }, showAll ? t.collapseAll : String(t.showRecentSteps).replace('{n}', String(RECENT_STEPS)))
+        : null,
+      props.running && props.onAbortSession
+        ? h('button', {
+          type: 'button',
+          className: 'dshwd-btn dshwd-btn-danger-ghost dshwd-btn-mini',
+          disabled: props.commandBusy === 'abort',
+          onClick: props.onAbortSession,
+        }, t.abortTurn)
         : null,
       h('button', { className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', onClick: props.onOpenSession }, t.openInSession, ' ↗')),
 
