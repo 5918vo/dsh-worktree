@@ -2,7 +2,7 @@
 
 export const PANEL_CSS = `
 /* ---------- shared precision geometry ---------------------------------------- */
-.dshw-btn{height:30px;border-radius:4px;padding:0 12px;font-size:12px;font-weight:500;letter-spacing:-.005em;transition:all .12s ease}
+.dshw-btn{height:30px;border-radius:5px;padding:0 12px;font-size:12px;font-weight:500;letter-spacing:-.005em;transition:background-color .12s ease,border-color .12s ease,color .12s ease,transform .12s ease}
 .dshw-btn--sm{height:26px;border-radius:4px;padding:0 9px;font-size:11.5px}
 .dshw-btn--lg{height:34px;border-radius:5px;padding:0 15px}
 .dshw-btn:hover:not(:disabled){border-color:var(--dshw-border-strong)}
@@ -11,7 +11,7 @@ export const PANEL_CSS = `
 .dshw-icon-btn{width:28px;height:28px;border-radius:4px}
 .dshw-icon-btn--sm{width:24px;height:24px}
 .dshw-input,.dshw-textarea,.dshw-select{border-radius:4px}
-.dshw-chip{height:20px;padding:0 7px;border-radius:3px;font-size:10.5px;font-weight:600;letter-spacing:.02em}
+.dshw-chip{height:20px;padding:0 7px;border-radius:4px;font-size:11px;font-weight:600}
 .dshw-tab{border-radius:4px}
 
 /* sharp focus ring */
@@ -33,7 +33,7 @@ export const PANEL_CSS = `
 .dshw-card-head{min-height:0;margin-bottom:10px;gap:8px}
 .dshw-card-title{font-size:12.5px;font-weight:700;letter-spacing:.01em;color:var(--dshw-text)}
 .dshw-card-sub{font-size:12px;color:var(--dshw-text-3);max-width:70ch}
-.dshw-block-label,.dshw-board .dshwd-block-label{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-family:var(--dshw-mono);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dshw-text-3)}
+.dshw-block-label,.dshw-board .dshwd-block-label{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:11px;font-weight:600;color:var(--dshw-text-3)}
 
 /* ---------- 4-column Monolith KPI grid --------------------------------------- */
 .dshw-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px;border-top:0}
@@ -42,7 +42,7 @@ export const PANEL_CSS = `
 .dshw-stat-ico{display:none}
 .dshw-stat-body{display:flex;flex-direction:column;gap:4px;min-width:0}
 .dshw-stat-num{order:1;font-family:var(--dshw-mono);font-size:26px;font-weight:600;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--dshw-text)}
-.dshw-stat-label{order:2;font-family:var(--dshw-mono);font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dshw-text-3)}
+.dshw-stat-label{order:2;font-size:11px;font-weight:500;color:var(--dshw-text-3)}
 
 /* ---------- key/value rows --------------------------------------------------- */
 .dshw-kv-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--dshw-border-soft)}

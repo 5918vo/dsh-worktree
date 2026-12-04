@@ -59,7 +59,7 @@ export const WORKBENCH_ANALYTICS_CSS = `
 /* ---------- risk radar: sortable heuristic signals -------------------------- */
 .dshw-board .dshwd-risk-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 12px; }
 .dshw-board .dshwd-risk-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg-elevated); }
-.dshw-board .dshwd-risk-stat-num { font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dshw-board .dshwd-risk-stat-num { font-family: var(--font-mono); font-size: 18px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .dshw-board .dshwd-risk-stat-label { font-size: 11px; color: var(--text-3); }
 .dshw-board .dshwd-risk-stat--err { border-color: var(--err-line); background: var(--err-soft); }
 .dshw-board .dshwd-risk-stat--err .dshwd-risk-stat-num { color: var(--err); }
@@ -72,7 +72,7 @@ export const WORKBENCH_ANALYTICS_CSS = `
 .dshw-board .dshwd-risk-item:hover { background: var(--bg-hover); }
 .dshw-board .dshwd-risk-item:focus-visible { outline: 2px solid var(--accent-line); outline-offset: -2px; }
 .dshw-board .dshwd-risk-item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
-.dshw-board .dshwd-risk-score { min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: var(--bg-elevated); font-family: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 700; }
+.dshw-board .dshwd-risk-score { min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: var(--bg-elevated); font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
 .dshw-board .dshwd-risk-score--high { color: var(--err); border-color: var(--err-line); background: var(--err-soft); }
 .dshw-board .dshwd-risk-score--medium { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
 .dshw-board .dshwd-risk-score--low { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); }

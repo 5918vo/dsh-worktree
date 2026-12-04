@@ -61,7 +61,7 @@ export const WORKBENCH_MODALS_CSS = `
 .dshw-board .dshwd-confirm-details { margin-top: 10px; padding: 8px 10px; border-radius: 5px; background: var(--bg-rail); border: 1px solid var(--line); }
 .dshw-board .dshwd-confirm-details .dshwd-kv { gap: 10px; }
 .dshw-board .dshwd-confirm-section + .dshwd-confirm-section { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
-.dshw-board .dshwd-confirm-section-label { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin-bottom: 2px; }
+.dshw-board .dshwd-confirm-section-label { font-size: 11px; font-weight: 600; color: var(--text-2); margin-bottom: 2px; }
 .dshw-board .dshwd-insp-verdict { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 8px; font-size: 12.5px; font-weight: 600; line-height: 1.45; }
 .dshw-board .dshwd-verdict-dot { font-size: 10px; line-height: 1.6; flex-shrink: 0; }
 .dshw-board .dshwd-verdict-text { color: var(--text-1); overflow-wrap: anywhere; }

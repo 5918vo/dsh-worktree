@@ -6,7 +6,7 @@ export const WORKBENCH_RESPONSIVE_CSS = `
   .dshw-board .dshwd-app.dshwd-hide-right { grid-template-columns: 248px minmax(0,1fr) 0; }
   .dshw-board .dshwd-app.dshwd-hide-left.dshwd-hide-right { grid-template-columns: 0 minmax(0,1fr) 0; }
   .dshw-board .dshwd-inspector { display: none; }
-  .dshw-board .dshwd-app:not(.dshwd-hide-right) .dshwd-inspector { display: flex; position: absolute; right: 0; top: 46px; bottom: 0; width: 300px; z-index: 20; background: var(--bg-rail); box-shadow: -16px 0 40px rgba(0,0,0,.28); }
+  .dshw-board .dshwd-app:not(.dshwd-hide-right) .dshwd-inspector { display: flex; position: absolute; right: 0; top: 46px; bottom: 0; width: 300px; z-index: 20; background: var(--bg-rail); box-shadow: var(--shadow-drawer); }
   .dshw-board .dshwd-stage-head { padding: 18px 20px 0; }
   .dshw-board .dshwd-stage-body { padding: 20px 20px 36px; }
   .dshw-board .dshwd-stage-title-row { flex-direction: column; }
@@ -28,7 +28,7 @@ export const WORKBENCH_RESPONSIVE_CSS = `
   .dshw-board .dshwd-app.dshwd-hide-right,
   .dshw-board .dshwd-app.dshwd-hide-left.dshwd-hide-right { grid-template-columns: minmax(0,1fr); position: relative; }
   .dshw-board .dshwd-rail { display: none; }
-  .dshw-board .dshwd-app:not(.dshwd-hide-left) .dshwd-rail { display: flex; position: absolute; left: 0; top: 0; bottom: 0; width: min(300px, 88%); z-index: 40; background: var(--bg-rail); box-shadow: 16px 0 40px rgba(0,0,0,.32); }
+  .dshw-board .dshwd-app:not(.dshwd-hide-left) .dshwd-rail { display: flex; position: absolute; left: 0; top: 0; bottom: 0; width: min(300px, 88%); z-index: 40; background: var(--bg-rail); box-shadow: var(--shadow-drawer); }
   .dshw-board .dshwd-stage, .dshw-board .dshwd-inspector { min-width: 0; }
   .dshw-board .dshwd-app:not(.dshwd-hide-right) .dshwd-inspector { display: flex; position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; z-index: 45; }
   .dshw-board .dshwd-stage-title-row { flex-direction: column; gap: 10px; }

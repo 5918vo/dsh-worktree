@@ -31,15 +31,15 @@ export const LEGACY_SHELL_CSS = `
 /* shell ------------------------------------------------------------------ */
 .dshw-shell{position:relative;height:100%;min-height:0;container-type:inline-size;container-name:dshw;background:var(--dshw-bg);color:var(--dshw-text);overflow:hidden;display:flex;flex-direction:column}
 .dshw-app{display:grid;grid-template-columns:272px minmax(0,1fr);flex:1;min-height:0;background:var(--dshw-bg)}
-.dshw-attention-bar{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 12px;border-bottom:1px solid var(--dshw-border);font-size:12px}
+.dshw-attention-bar{flex:none;display:flex;align-items:center;flex-wrap:nowrap;gap:8px;padding:6px 12px;border-bottom:1px solid var(--dshw-border);font-size:12px;overflow:hidden}
 .dshw-attention-bar--warn{background:var(--dshw-warn-soft);border-bottom-color:var(--dshw-warn-border)}
 .dshw-attention-bar--error{background:var(--dshw-danger-soft);border-bottom-color:var(--dshw-danger-border)}
 .dshw-attention-bar--neutral{background:var(--dshw-surface-2);color:var(--dshw-text-2)}
 .dshw-attention-bar__icon{display:inline-flex;flex:none;color:inherit}
 .dshw-attention-bar__icon .dshw-ico{width:15px;height:15px}
 .dshw-attention-bar--error .dshw-attention-bar__icon{color:var(--dshw-danger)}
-.dshw-attention-bar__text{color:var(--dshw-text);min-width:0}
-.dshw-attention-bar__links{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
+.dshw-attention-bar__text{color:var(--dshw-text);min-width:0;flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dshw-attention-bar__links{display:flex;flex-wrap:nowrap;flex:none;gap:10px;margin-left:auto}
 .dshw-attention-bar__collapse{flex:none;border:0;background:transparent;color:var(--dshw-text-3);font-size:11.5px;cursor:pointer;padding:2px 5px;border-radius:6px}
 .dshw-attention-bar__collapse:hover{color:var(--dshw-text)}
 @container dshw (max-width:620px){.dshw-shell--detail .dshw-attention-bar{display:none}}
@@ -64,7 +64,7 @@ export const LEGACY_SHELL_CSS = `
 .dshw-search-kbd{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:10px;color:var(--dshw-text-3);padding:1px 4px;border:1px solid var(--dshw-border);border-radius:4px;pointer-events:none}
 .dshw-rail-controls .dshw-search input{padding-right:26px}
 .dshw-pills{display:flex;gap:4px}
-.dshw-pill{flex:1;height:24px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--dshw-text-3);font-size:11px;font-weight:500;cursor:pointer;transition:all .12s;padding:0}
+.dshw-pill{flex:1;height:24px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--dshw-text-3);font-size:11px;font-weight:500;cursor:pointer;transition:background-color .12s,border-color .12s,color .12s;padding:0}
 .dshw-pill:hover{color:var(--dshw-text-2);background:var(--dshw-hover)}
 .dshw-pill--on{color:var(--dshw-text);background:var(--dshw-elevated);border-color:var(--dshw-border);box-shadow:var(--dshw-specular)}
 .dshw-pill__count{font-variant-numeric:tabular-nums;margin-left:3px;color:var(--dshw-text-3)}
@@ -138,7 +138,8 @@ export const LEGACY_SHELL_CSS = `
 .dshw-trow-content{min-width:0;display:flex;flex-direction:column;gap:3px;border:0;background:transparent;text-align:left;padding:7px 3px 7px 8px;border-radius:8px;color:inherit;grid-column:1}
 .dshw-trow-content:focus-visible{outline:2px solid var(--dshw-brand);outline-offset:-2px}
 .dshw-trow-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px;font-weight:500;color:var(--dshw-text);line-height:1.35;word-break:break-word}
-.dshw-trow-meta{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0}
+.dshw-trow-meta{display:flex;flex-wrap:nowrap;align-items:center;gap:5px;min-width:0}
+.dshw-trow-time{white-space:nowrap;flex-shrink:0}
 .dshw-trow-counts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:11px;color:var(--dshw-text-3);font-variant-numeric:tabular-nums}
 .dshw-trow-count{display:inline-flex;align-items:center;gap:3px}
 .dshw-trow-count .dshw-ico{width:12px;height:12px}
