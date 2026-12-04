@@ -60,8 +60,11 @@ export function Inspector(props: InspectorProps) {
   const merged = (snap.merged === true) || snap.status === 'merged' || (snap.status === 'cleaned' && !!task.mergedAt)
   const cleaned = snap.status === 'cleaned'
   // The blocker list is owned by the stage: showing it here too repeated the
-  // same sentence twice. The summary still reflects the same gate reasons.
-  const gateBlocked = Array.isArray(props.mergeReasons) && props.mergeReasons.length > 0
+  // same sentence twice. Only treat merge gate reasons as "blocked" when the
+  // task actually has commits eligible for merging; merged, cleaned or
+  // no-commit tasks should show their true status instead of a false alarm.
+  const mergeApplicable = !cleaned && !(merged && !snap.postMergeAhead) && (Number(snap.worktree && snap.worktree.ahead) > 0 || Number(snap.postMergeAhead) > 0)
+  const gateBlocked = mergeApplicable && Array.isArray(props.mergeReasons) && props.mergeReasons.length > 0
   // A busy or stashed task must not lose its worktree/record from under it.
   const agentBusy = props.running || !!props.pending
   const reviewing = snap.status === 'reviewing'

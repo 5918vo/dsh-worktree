@@ -25,7 +25,8 @@ async function cleanupLocked(
   if ((task.pendingStashes || []).length) throw new TaskError('任务还有未处理的暂存，请先恢复或丢弃后再清理 worktree', 409, 'pending-stash')
   // Never clean the working copy the main repo is currently reviewing: the
   // user would be left on a detached/branch state with no way back.
-  if ((await ctx.snapshot(task)).status === 'reviewing') {
+  const snap = await ctx.snapshot(task)
+  if (snap.status === 'reviewing') {
     throw new TaskError('任务正在验收中，请先切回原分支再清理 worktree', 409)
   }
   // Validate branch deletion BEFORE touching the worktree, so a refusal never
@@ -37,7 +38,9 @@ async function cleanupLocked(
       throw new TaskError(`基线分支 ${task.baseBranch} 不存在，无法判断分支是否已合并；确认丢弃请勾选「强制删除分支」`, 409)
     }
     const ahead = await gitx.countCommits(ctx.gitPath, task.repoPath, `${task.baseBranch}..${task.branch}`)
-    branchMerged = ahead === 0
+    // A squash-merged branch still shows ahead > 0 against baseBranch even
+    // though its tip was already merged and recorded via mergedBranchTip.
+    branchMerged = ahead === 0 || (snap.merged && !snap.postMergeAhead)
     if (!branchMerged && !opts.forceDeleteBranch) {
       throw new TaskError(`分支还有 ${ahead} 个提交未合并到 ${task.baseBranch}；确认丢弃这些提交请勾选「强制删除分支」`, 409)
     }

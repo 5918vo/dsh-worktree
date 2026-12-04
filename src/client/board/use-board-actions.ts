@@ -213,8 +213,12 @@ export function useBoardActions(args: UseBoardActionsArgs) {
   function runCleanup() {
     if (!selectedTask || busy) return
     const taskId = selectedTask.task.id
-    const dirty = Number(selectedTask.snapshot.worktree && selectedTask.snapshot.worktree.dirtyCount) || 0
-    const ahead = Number(selectedTask.snapshot.worktree && selectedTask.snapshot.worktree.ahead) || 0
+    const snap = selectedTask.snapshot
+    const dirty = Number(snap.worktree && snap.worktree.dirtyCount) || 0
+    const rawAhead = Number(snap.worktree && snap.worktree.ahead) || 0
+    // Squash-merged tasks still have ahead > 0 against base, but those commits
+    // are already merged and will not be discarded.
+    const ahead = snap.merged && !snap.postMergeAhead ? 0 : (snap.merged ? Number(snap.postMergeAhead) || 0 : rawAhead)
     setConfirm({
       title: t.cleanup,
       body: t.boardCleanupConfirm,
@@ -229,7 +233,7 @@ export function useBoardActions(args: UseBoardActionsArgs) {
       checks: [
         { key: 'force', label: t.force, hint: t.cleanupForceHint, disabled: dirty === 0 },
         { key: 'deleteBranch', label: t.deleteBranch, hint: t.cleanupBranchHint },
-        { key: 'forceDeleteBranch', label: t.forceDeleteBranch, hint: t.forceDeleteBranchHint, dependsOn: 'deleteBranch' },
+        { key: 'forceDeleteBranch', label: t.forceDeleteBranch, hint: t.forceDeleteBranchHint, dependsOn: 'deleteBranch', disabled: ahead === 0 },
       ],
       run: async (values) => {
         await postLong('task/cleanup', {

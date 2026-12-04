@@ -388,8 +388,10 @@ export function useBoardData(args: UseBoardDataArgs) {
   }, [liveSessionId])
   const liveValues = live && live.sessionId === liveSessionId ? live.values : null
 
-  // Diff is versioned by HEAD, so a commit refresh invalidates the fetched patch.
+  // Diff is versioned by HEAD and dirtyCount, so both commits and uncommitted
+  // edits invalidate the fetched patch.
   const headSha = selectedTask ? branchHeadSha(selectedTask.task, selectedTask.snapshot) : ''
+  const dirtyCount = selectedTask && selectedTask.snapshot.worktree ? Number(selectedTask.snapshot.worktree.dirtyCount) || 0 : 0
   React.useEffect(() => {
     if (!selectedTask) { setDiff(null); setDiffError(''); setDiffLoading(false); return }
     let cancelled = false
@@ -408,7 +410,7 @@ export function useBoardData(args: UseBoardDataArgs) {
         setDiffLoading(false)
       })
     return () => { cancelled = true }
-  }, [selectedTask && selectedTask.task.id, headSha, diffTick])
+  }, [selectedTask && selectedTask.task.id, headSha, dirtyCount, diffTick])
 
   // Merge preflight for the inspector. Poll only while the task can still move.
   React.useEffect(() => {
