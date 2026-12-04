@@ -99,6 +99,60 @@ export function registerHttp(app: App): () => void {
     m.set(method, handler)
   }
 
+  // Server-Sent Events (SSE) broadcaster so every open workbench tab refreshes
+  // immediately after any mutation instead of waiting for the next poll tick.
+  const sseClients = new Set<any>()
+  const emitChange = (reason: string) => {
+    if (!sseClients.size) return
+    const payload = `event: changed\ndata: ${JSON.stringify({ reason, at: Date.now() })}\n\n`
+    for (const res of sseClients) {
+      try {
+        res.write(payload)
+      } catch {
+        sseClients.delete(res)
+      }
+    }
+  }
+
+  const postJson = (
+    path: string,
+    fn: (body: Record<string, any>, req: any) => Promise<unknown> | unknown,
+    opts?: { notify?: boolean },
+  ) => {
+    route(path, 'POST', async (req, res) => {
+      requireToken(req)
+      const body = await readJson(req)
+      const out = await fn(body, req)
+      if (opts?.notify !== false) emitChange(path)
+      send(res, 200, out)
+    })
+  }
+
+  route('events', 'GET', (req, res) => {
+    const token = header(req, 'x-dsh-worktree-token') || q(req, 'token')
+    if (!token || !app.tokens.has(token)) {
+      return send(res, 403, { error: 'bad-token', message: '工作台 token 无效或已过期' })
+    }
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+      'x-content-type-options': 'nosniff',
+    })
+    res.write(': connected\n\n')
+    sseClients.add(res)
+    const ping = setInterval(() => {
+      try { res.write(': ping\n\n') } catch { sseClients.delete(res); clearInterval(ping) }
+    }, 25_000)
+    if (typeof ping.unref === 'function') ping.unref()
+    const cleanup = () => {
+      clearInterval(ping)
+      sseClients.delete(res)
+    }
+    req.on('close', cleanup)
+    res.on('close', cleanup)
+  })
+
   const mintBoardToken = (clientId: string, res: any) => {
     // The board is a global page, not a session dock: one client key is enough.
     if (clientId !== BOARD_CLIENT) return send(res, 403, { error: 'unknown client' })
@@ -163,29 +217,16 @@ export function registerHttp(app: App): () => void {
   })
 
   route('templates', 'GET', async (_req, res) => send(res, 200, { templates: app.runtime.listTaskTemplates() }))
-  route('templates/save', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      send(res, 200, {
-        templates: app.runtime.saveTaskTemplate({
-          id: body.id === undefined ? undefined : String(body.id),
-          name: String(body.name || ''),
-          title: body.title === undefined ? undefined : String(body.title),
-          description: body.description === undefined ? undefined : String(body.description),
-          criteria: Array.isArray(body.criteria) ? body.criteria.map(String) : undefined,
-        }),
-      })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message, ...(error.code ? { code: error.code } : {}) })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-  route('templates/delete', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    send(res, 200, { templates: app.runtime.deleteTaskTemplate(String(body.id || '')) })
-  })
+  postJson('templates/save', (body) => ({
+    templates: app.runtime.saveTaskTemplate({
+      id: body.id === undefined ? undefined : String(body.id),
+      name: String(body.name || ''),
+      title: body.title === undefined ? undefined : String(body.title),
+      description: body.description === undefined ? undefined : String(body.description),
+      criteria: Array.isArray(body.criteria) ? body.criteria.map(String) : undefined,
+    }),
+  }))
+  postJson('templates/delete', (body) => ({ templates: app.runtime.deleteTaskTemplate(String(body.id || '')) }))
 
   route('branches', 'GET', async (req, res) => {
     const dir = q(req, 'path')
@@ -198,32 +239,24 @@ export function registerHttp(app: App): () => void {
     }
   })
 
-  route('publish', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const task = await app.runtime.publish({
-        projectId: body.projectId ? String(body.projectId) : undefined,
-        repoPath: body.repoPath ? String(body.repoPath) : undefined,
-        baseBranch: body.baseBranch ? String(body.baseBranch) : undefined,
-        title: String(body.title || ''),
-        description: String(body.description || ''),
-        branchName: body.branchName ? String(body.branchName) : undefined,
-        parentId: body.parentId ? String(body.parentId) : undefined,
-        carryLeftover: body.carryLeftover === true,
-        start: body.start !== false,
-        autoBind: false,
-        model: body.model && typeof body.model === 'object' ? body.model : undefined,
-        acceptanceCriteria: Array.isArray(body.acceptanceCriteria) ? body.acceptanceCriteria.map(String) : undefined,
-        tags: body.tags,
-        priority: body.priority,
-      })
-      send(res, 200, { task })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
+  postJson('publish', async (body) => ({
+    task: await app.runtime.publish({
+      projectId: body.projectId ? String(body.projectId) : undefined,
+      repoPath: body.repoPath ? String(body.repoPath) : undefined,
+      baseBranch: body.baseBranch ? String(body.baseBranch) : undefined,
+      title: String(body.title || ''),
+      description: String(body.description || ''),
+      branchName: body.branchName ? String(body.branchName) : undefined,
+      parentId: body.parentId ? String(body.parentId) : undefined,
+      carryLeftover: body.carryLeftover === true,
+      start: body.start !== false,
+      autoBind: false,
+      model: body.model && typeof body.model === 'object' ? body.model : undefined,
+      acceptanceCriteria: Array.isArray(body.acceptanceCriteria) ? body.acceptanceCriteria.map(String) : undefined,
+      tags: body.tags,
+      priority: body.priority,
+    }),
+  }))
 
   route('projects', 'GET', async (req, res) => {
     requireToken(req)
@@ -232,70 +265,38 @@ export function registerHttp(app: App): () => void {
     send(res, 200, { projects: views })
   })
 
-  route('projects/add', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      // Re-adding the same repo is idempotent on the backend; tell the client
-      // so the dialog can say "already added" instead of claiming a new project.
-      const wanted = body.repoPath ? absPath(String(body.repoPath)) : ''
-      const already = wanted ? app.store.findProjectByRepo(wanted) : undefined
-      const project = await app.runtime.addProject({
-        repoPath: String(body.repoPath || ''),
-        name: body.name ? String(body.name) : undefined,
-        baseBranch: body.baseBranch ? String(body.baseBranch) : undefined,
-        dirName: body.dirName ? String(body.dirName) : undefined,
-        branchPrefix: body.branchPrefix ? String(body.branchPrefix) : undefined,
-      })
-      send(res, 200, { project, existing: !!already })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-
-  route('projects/update', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const project = await app.runtime.updateProject(String(body.id || ''), {
-        name: body.name === undefined ? undefined : String(body.name),
-        baseBranch: body.baseBranch === undefined ? undefined : String(body.baseBranch),
-        dirName: body.dirName === undefined ? undefined : String(body.dirName),
-        branchPrefix: body.branchPrefix === undefined ? undefined : String(body.branchPrefix),
-        mergeGate: body.mergeGate === undefined ? undefined : String(body.mergeGate) as 'off' | 'criteria' | 'verify' | 'both',
-        copyFiles: body.copyFiles === undefined ? undefined : body.copyFiles,
-        setupCommand: body.setupCommand === undefined ? undefined : String(body.setupCommand),
-        verifyCommand: body.verifyCommand === undefined ? undefined : String(body.verifyCommand),
-      })
-      send(res, 200, { project })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-
-  route('projects/delete', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      send(res, 200, await app.runtime.deleteProject(String(body.id || ''), {
-        withTasks: !!body.withTasks,
-        withWorktrees: body.withWorktrees === undefined ? true : !!body.withWorktrees,
-      }))
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-
-  const postJson = (path: string, fn: (body: Record<string, any>, req: any) => Promise<unknown> | unknown) => {
-    route(path, 'POST', async (req, res) => {
-      requireToken(req)
-      const body = await readJson(req)
-      send(res, 200, await fn(body, req))
+  postJson('projects/add', async (body) => {
+    // Re-adding the same repo is idempotent on the backend; tell the client
+    // so the dialog can say "already added" instead of claiming a new project.
+    const wanted = body.repoPath ? absPath(String(body.repoPath)) : ''
+    const already = wanted ? app.store.findProjectByRepo(wanted) : undefined
+    const project = await app.runtime.addProject({
+      repoPath: String(body.repoPath || ''),
+      name: body.name ? String(body.name) : undefined,
+      baseBranch: body.baseBranch ? String(body.baseBranch) : undefined,
+      dirName: body.dirName ? String(body.dirName) : undefined,
+      branchPrefix: body.branchPrefix ? String(body.branchPrefix) : undefined,
     })
-  }
+    return { project, existing: !!already }
+  })
+
+  postJson('projects/update', async (body) => ({
+    project: await app.runtime.updateProject(String(body.id || ''), {
+      name: body.name === undefined ? undefined : String(body.name),
+      baseBranch: body.baseBranch === undefined ? undefined : String(body.baseBranch),
+      dirName: body.dirName === undefined ? undefined : String(body.dirName),
+      branchPrefix: body.branchPrefix === undefined ? undefined : String(body.branchPrefix),
+      mergeGate: body.mergeGate === undefined ? undefined : String(body.mergeGate) as 'off' | 'criteria' | 'verify' | 'both',
+      copyFiles: body.copyFiles === undefined ? undefined : body.copyFiles,
+      setupCommand: body.setupCommand === undefined ? undefined : String(body.setupCommand),
+      verifyCommand: body.verifyCommand === undefined ? undefined : String(body.verifyCommand),
+    }),
+  }))
+
+  postJson('projects/delete', (body) => app.runtime.deleteProject(String(body.id || ''), {
+    withTasks: !!body.withTasks,
+    withWorktrees: body.withWorktrees === undefined ? true : !!body.withWorktrees,
+  }))
 
   postJson('projects/cleanup-merged', async (body) => ({
     ok: true,
@@ -448,45 +449,19 @@ export function registerHttp(app: App): () => void {
     }
   })
 
-  route('task/checkout-preflight', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      send(res, 200, { preflight: await app.runtime.checkoutPreflight(String(body.id || '')) })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-
-  route('task/back-preflight', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      send(res, 200, { preflight: await app.runtime.backPreflight(String(body.id || '')) })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
+  postJson('task/checkout-preflight', async (body) => ({ preflight: await app.runtime.checkoutPreflight(String(body.id || '')) }), { notify: false })
+  postJson('task/back-preflight', async (body) => ({ preflight: await app.runtime.backPreflight(String(body.id || '')) }), { notify: false })
 
   const act = (name: string, fn: (id: string, body: any) => Promise<unknown>) => {
-    route(`task/${name}`, 'POST', async (req, res) => {
-      requireToken(req)
-      const body = await readJson(req)
-      try {
-        await fn(String(body.id || ''), body)
-        const id = String(body.id || '')
-        const task = app.store.getTask(id)
-        const warning = app.runtime.takeWarning(id)
-        const partial = app.runtime.takePartial(id)
-        const extra = { ...(warning ? { warning } : {}), ...(partial ? { partial } : {}) }
-        if (!task) return send(res, 200, { ok: true, deleted: true, ...extra })
-        send(res, 200, { ok: true, view: await app.runtime.view(task), ...extra })
-      } catch (error) {
-        if (error instanceof TaskError) return send(res, error.status, { error: error.message, ...(error.code ? { code: error.code } : {}) })
-        send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-      }
+    postJson(`task/${name}`, async (body) => {
+      const id = String(body.id || '')
+      await fn(id, body)
+      const task = app.store.getTask(id)
+      const warning = app.runtime.takeWarning(id)
+      const partial = app.runtime.takePartial(id)
+      const extra = { ...(warning ? { warning } : {}), ...(partial ? { partial } : {}) }
+      if (!task) return { ok: true, deleted: true, ...extra }
+      return { ok: true, view: await app.runtime.view(task), ...extra }
     })
   }
 
@@ -586,6 +561,10 @@ export function registerHttp(app: App): () => void {
       }
     }
     return () => {
+      for (const res of sseClients) {
+        try { res.end() } catch { /* noop */ }
+      }
+      sseClients.clear()
       for (const off of offs) {
         try {
           off()

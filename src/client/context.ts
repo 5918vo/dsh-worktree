@@ -18,6 +18,11 @@ async function fetchBoardToken(): Promise<string> {
   return boardToken
 }
 
+/** Return the current board auth token (minting one if needed), e.g. for SSE. */
+export async function getBoardToken(): Promise<string> {
+  return boardToken || fetchBoardToken()
+}
+
 async function withToken<T>(fn: (token: string) => Promise<T>): Promise<T> {
   const token = boardToken || (await fetchBoardToken())
   try {

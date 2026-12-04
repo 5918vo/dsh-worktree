@@ -27,6 +27,62 @@ export interface RepoSnapshotState {
 
 export type RepoSnapshotCache = Map<string, Promise<RepoSnapshotState>>
 
+/**
+ * Bounded LRU cache for mathematically immutable Git DAG facts keyed by exact
+ * commit SHAs (`(repoKey, shaA, shaB)`). Because Git commit objects are
+ * content-addressed and immutable, these entries can never go stale.
+ */
+const MAX_IMMUTABLE_CACHE = 512
+const ancestorCache = new Map<string, boolean>()
+const aheadLogCache = new Map<string, { ahead: number; commits: Array<{ hash: string; subject: string }>; lastCommitAt: number | null }>()
+
+function lruSet<V>(map: Map<string, V>, key: string, value: V): void {
+  if (map.size >= MAX_IMMUTABLE_CACHE) {
+    const oldest = map.keys().next().value
+    if (oldest !== undefined) map.delete(oldest)
+  }
+  map.set(key, value)
+}
+
+async function cachedIsAncestor(
+  gitPath: string,
+  repoPath: string,
+  branch: string,
+  baseBranch: string,
+  branchSha?: string,
+  baseSha?: string,
+): Promise<boolean> {
+  if (branchSha && baseSha) {
+    const key = `${repoKey(repoPath)}:${branchSha}:${baseSha}`
+    const hit = ancestorCache.get(key)
+    if (hit !== undefined) return hit
+    const val = await gitx.isAncestor(gitPath, repoPath, branchSha, baseSha)
+    lruSet(ancestorCache, key, val)
+    return val
+  }
+  return gitx.isAncestor(gitPath, repoPath, branch, baseBranch)
+}
+
+async function cachedAheadLog(
+  gitPath: string,
+  repoPath: string,
+  worktreePath: string,
+  baseBranch: string,
+  baseSha?: string,
+  headSha?: string,
+): Promise<{ ahead: number; commits: Array<{ hash: string; subject: string }>; lastCommitAt: number | null }> {
+  if (baseSha && headSha) {
+    if (baseSha === headSha) return { ahead: 0, commits: [], lastCommitAt: null }
+    const key = `${repoKey(repoPath)}:${baseSha}..${headSha}`
+    const hit = aheadLogCache.get(key)
+    if (hit !== undefined) return hit
+    const val = await gitx.aheadLog(gitPath, worktreePath, `${baseSha}..${headSha}`, 20)
+    lruSet(aheadLogCache, key, val)
+    return val
+  }
+  return gitx.aheadLog(gitPath, worktreePath, `${baseBranch}..HEAD`, 20)
+}
+
 export function createRepoSnapshotCache(): RepoSnapshotCache {
   return new Map()
 }
@@ -132,7 +188,7 @@ export async function computeSnapshot(
         snap.merged = true
       } else {
         const same = !!(baseRef && branchRef.sha === baseRef.sha)
-        const anc = same ? true : await gitx.isAncestor(ctx.gitPath, task.repoPath, task.branch, task.baseBranch)
+        const anc = same ? true : await cachedIsAncestor(ctx.gitPath, task.repoPath, task.branch, task.baseBranch, branchRef.sha, baseRef?.sha)
         if (anc && !same) {
           if (task.mergedAt) {
             snap.merged = true
@@ -158,10 +214,9 @@ export async function computeSnapshot(
     }
 
     if (wtStat) {
-      const [wtStatus, wtLog] = await Promise.all([
-        gitx.quickStatus(ctx.gitPath, task.worktreePath, true),
-        gitx.aheadLog(ctx.gitPath, task.worktreePath, `${task.baseBranch}..HEAD`, 20),
-      ])
+      const wtStatus = await gitx.quickStatus(ctx.gitPath, task.worktreePath, true)
+      const wtHeadSha = wtStatus.branch && wtStatus.branch === task.branch ? branchRef?.sha : undefined
+      const wtLog = await cachedAheadLog(ctx.gitPath, task.repoPath, task.worktreePath, task.baseBranch, baseRef?.sha, wtHeadSha)
       snap.worktree.branch = wtStatus.branch
       snap.worktree.dirtyCount = wtStatus.dirtyCount
       snap.worktree.ahead = wtLog.ahead

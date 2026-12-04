@@ -8,6 +8,7 @@ import { initRepo, rmrf } from './helpers/git.js'
 import { Store } from '../src/store.js'
 import { Runtime } from '../src/runtime.js'
 import { buildOpenSpec } from '../src/runtime/open.js'
+import { bootHost } from './helpers/host.js'
 
 const git = (cwd: string, args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
@@ -104,5 +105,78 @@ test('store.patchTask preserves concurrent edits from another Store instance', a
     await a.flush()
     await b.flush()
     await rmrf(dir)
+  }
+})
+
+test('SSE /events enforces token auth and broadcasts changed events on mutation', async () => {
+  const root = await fs.mkdtemp(join(tmpdir(), 'dshw-sse-'))
+  const host = bootHost({}, { stateDir: join(root, 'state') })
+  try {
+    const eventsRoute = host.routes.find((r: any) => r.path === '/dsh-worktree/api/events')
+    assert.ok(eventsRoute, 'events route is registered')
+
+    // Missing token -> 403
+    let status = 0
+    await eventsRoute.handler(
+      { method: 'GET', url: '/dsh-worktree/api/events', headers: { host: 'localhost' }, on() {} },
+      { writeHead(s: number) { status = s }, end() {}, on() {} },
+    )
+    assert.equal(status, 403)
+
+    // Mint token
+    const sessionRoute = host.routes.find((r: any) => r.path === '/dsh-worktree/api/session')
+    let tokenBody = ''
+    await sessionRoute.handler(
+      { method: 'GET', url: '/dsh-worktree/api/session', headers: { host: 'localhost' } },
+      { writeHead() {}, end(b: string) { tokenBody = b } },
+    )
+    const token = JSON.parse(tokenBody).token
+
+    // Connect SSE
+    const chunks: string[] = []
+    let closeCb: (() => void) | null = null
+    let sseStatus = 0
+    let sseHeaders: Record<string, string> = {}
+    await eventsRoute.handler(
+      {
+        method: 'GET',
+        url: `/dsh-worktree/api/events?token=${encodeURIComponent(token)}`,
+        headers: { host: 'localhost' },
+        on(ev: string, cb: () => void) { if (ev === 'close') closeCb = cb },
+      },
+      {
+        writeHead(s: number, h: Record<string, string>) { sseStatus = s; sseHeaders = h },
+        write(chunk: string) { chunks.push(chunk) },
+        end() {},
+        on() {},
+      },
+    )
+    assert.equal(sseStatus, 200)
+    assert.match(sseHeaders['content-type'] || '', /text\/event-stream/)
+    assert.ok(chunks.some((c) => c.includes(': connected')))
+
+    // Trigger a mutation (templates/save) -> SSE receives `event: changed`
+    const saveRoute = host.routes.find((r: any) => r.path === '/dsh-worktree/api/templates/save')
+    const payload = Buffer.from(JSON.stringify({ name: 'T1', title: 'hi' }), 'utf8')
+    let saveStatus = 0
+    await saveRoute.handler(
+      {
+        method: 'POST',
+        url: '/dsh-worktree/api/templates/save',
+        headers: { host: 'localhost', 'content-type': 'application/json', 'x-dsh-worktree-token': token },
+        on(ev: string, cb: (arg?: any) => void) {
+          if (ev === 'data') cb(payload)
+          if (ev === 'end') cb()
+        },
+      },
+      { writeHead(s: number) { saveStatus = s }, end() {} },
+    )
+    assert.equal(saveStatus, 200)
+    assert.ok(chunks.some((c) => c.includes('event: changed') && c.includes('templates/save')))
+    if (closeCb) (closeCb as () => void)()
+  } finally {
+    host.app.store.dispose()
+    await host.app.store.flush()
+    await rmrf(root)
   }
 })
