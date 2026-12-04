@@ -164,7 +164,7 @@ export function Inspector(props: InspectorProps) {
           props.onPush
             ? h('button', {
               type: 'button',
-              className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+              className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini',
               disabled: props.busy !== '' || !task.branch,
               onClick: props.onPush,
             }, props.busy === 'push' ? t.pushingBranch : t.pushBranchBtn)
@@ -172,7 +172,7 @@ export function Inspector(props: InspectorProps) {
           props.onCreatePr
             ? h('button', {
               type: 'button',
-              className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+              className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini',
               disabled: props.busy !== '' || !task.branch || merged,
               onClick: props.onCreatePr,
             }, props.busy === 'pr' ? t.creatingPr : t.createPrBtn)
@@ -217,11 +217,11 @@ export function Inspector(props: InspectorProps) {
         : null,
       // One worktree path only (the row *is* the copy affordance). Segments wrap
       // at separators, so a long path breaks at directory boundaries.
-      h('div', { className: 'dshwd-kv dshwd-kv-path', style: { alignItems: 'flex-start' } },
+      h('div', { className: 'dshwd-kv dshwd-kv-path' },
         h('span', { className: 'dshwd-kv-k' }, t.worktree),
         h('span', { className: 'dshwd-kv-path-copy' },
           h('span', { className: 'dshwd-kv-v dshwd-mono dshwd-path-wrap', title: cleaned ? '' : worktree },
-            cleaned ? t.cleaned : pathParts(worktree).map((seg, i) => h('span', { key: i }, seg, h('wbr')))),
+            cleaned ? t.cleaned : worktree),
           cleaned
             ? null
             : h('button', {
@@ -232,9 +232,9 @@ export function Inspector(props: InspectorProps) {
             }, '⧉'))),
       !cleaned && props.onOpenWorktree
         ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('terminal') }, t.openInTerminal),
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('explorer') }, t.openInExplorer),
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('editor') }, t.openInEditor))
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('terminal') }, t.openInTerminal),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('explorer') }, t.openInExplorer),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('editor') }, t.openInEditor))
         : null),
 
     h('section', { className: 'dshwd-insp-sec' },

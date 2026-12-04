@@ -138,50 +138,52 @@ export function Rail(props: RailProps) {
         }),
         h('span', { className: 'dshwd-search-kbd dshwd-mono' }, '/')),
       props.query ? null : h('div', { className: 'dshwd-search-hint' }, t.searchSyntaxHint),
-      h('div', { className: 'dshwd-view-row' },
-        h('div', { className: 'dshwd-view-pick' },
-          h('select', {
-            className: 'dshwd-view-select',
-            value: activeViewId,
-            'aria-label': t.savedViewSelect,
-            title: t.savedViewSelect,
-            onChange: (e: any) => {
-              const view = savedViews.find((item) => item.id === e.target.value)
-              if (view && props.onApplyView) props.onApplyView(view)
+      savedViews.length > 0 || activeViewId || props.query || props.filter !== 'all' || props.tagFilter || props.showArchived
+        ? h('div', { className: 'dshwd-view-row' },
+          h('div', { className: 'dshwd-view-pick' },
+            h('select', {
+              className: 'dshwd-view-select',
+              value: activeViewId,
+              'aria-label': t.savedViewSelect,
+              title: t.savedViewSelect,
+              onChange: (e: any) => {
+                const view = savedViews.find((item) => item.id === e.target.value)
+                if (view && props.onApplyView) props.onApplyView(view)
+              },
             },
-          },
-            h('option', { value: '' }, t.savedViewCustom),
-            savedViews.map((view) => h('option', { key: view.id, value: view.id }, view.name)))),
-        h('button', {
-          type: 'button',
-          className: 'dshwd-btn dshwd-btn-ghost dshwd-view-btn',
-          title: t.savedViewSave,
-          'aria-label': t.savedViewSave,
-          onClick: () => setViewOpen(true),
-        }, t.savedViewSave),
-        activeViewId
-          ? h('button', {
+              h('option', { value: '' }, t.savedViewCustom),
+              savedViews.map((view) => h('option', { key: view.id, value: view.id }, view.name)))),
+          h('button', {
             type: 'button',
-            className: 'dshwd-btn dshwd-btn-ghost dshwd-view-delete',
-            title: t.savedViewDelete,
-            'aria-label': t.savedViewDelete,
-            onClick: () => { if (props.onDeleteView) props.onDeleteView(activeViewId) },
-          }, h(Icon, { name: 'trash' }))
-          : null),
-      props.tags && props.tags.length
-        ? h('div', { className: 'dshwd-tag-filter-wrap' },
-          h('select', {
-            className: 'dshwd-tag-filter',
-            value: props.tagFilter || '',
-            'aria-label': t.taskTagFilter,
-            title: t.taskTagFilter,
-            onChange: (e: any) => { if (props.onTagFilter) props.onTagFilter(e.target.value) },
-          },
-            h('option', { value: '' }, t.taskTagAll),
-            props.tags.map((tag) => h('option', { key: tag, value: tag }, '#' + tag))))
+            className: 'dshwd-btn dshwd-btn-ghost dshwd-view-btn',
+            title: t.savedViewSave,
+            'aria-label': t.savedViewSave,
+            onClick: () => setViewOpen(true),
+          }, t.savedViewSave),
+          activeViewId
+            ? h('button', {
+              type: 'button',
+              className: 'dshwd-btn dshwd-btn-ghost dshwd-view-delete',
+              title: t.savedViewDelete,
+              'aria-label': t.savedViewDelete,
+              onClick: () => { if (props.onDeleteView) props.onDeleteView(activeViewId) },
+            }, h(Icon, { name: 'trash' }))
+            : null)
         : null,
       h('div', { className: 'dshwd-rail-tools' },
         h(AttentionFilter, { t, value: props.filter, counts: props.counts, onChange: props.onFilter }),
+        props.tags && props.tags.length
+          ? h('div', { className: 'dshwd-tag-filter-wrap', style: { flex: '0 1 98px', minWidth: '76px' } },
+            h('select', {
+              className: 'dshwd-tag-filter',
+              value: props.tagFilter || '',
+              'aria-label': t.taskTagFilter,
+              title: t.taskTagFilter,
+              onChange: (e: any) => { if (props.onTagFilter) props.onTagFilter(e.target.value) },
+            },
+              h('option', { value: '' }, t.taskTagAll),
+              props.tags.map((tag) => h('option', { key: tag, value: tag }, '#' + tag))))
+          : null,
         props.archivedCount > 0 || props.showArchived
           ? h('button', {
             className: 'dshwd-btn dshwd-btn-ghost dshwd-archive-toggle',

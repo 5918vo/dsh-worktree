@@ -341,22 +341,20 @@ export function ProjectDetail(props: any) {
         h(Card, null,
           h(CardHead, { icon: 'file', title: t.projectReport }),
           h('div', { className: 'dshw-hint', style: { marginBottom: '10px' } }, t.projectReportHint),
-          h('div', { style: { display: 'flex', gap: '8px' } },
-            h(Btn, { variant: 'ghost', size: 'sm', icon: 'copy', disabled: busy === 'report', onClick: () => void copyProjectReport() }, t.projectReportCopy),
-            h(Btn, { variant: 'ghost', size: 'sm', icon: 'file', disabled: busy === 'report', onClick: downloadProjectReport }, t.projectReportDownload))),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+            h(Btn, { size: 'sm', icon: 'copy', disabled: busy === 'report', onClick: () => void copyProjectReport() }, t.projectReportCopy),
+            h(Btn, { size: 'sm', icon: 'file', disabled: busy === 'report', onClick: downloadProjectReport }, t.projectReportDownload))),
         h(Card, null,
           h(CardHead, { icon: 'trash', title: t.projectMaintenance }),
           h('div', { className: 'dshw-hint', style: { marginBottom: '10px' } }, t.projectMaintenanceHint),
           h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
             h(Btn, {
-              variant: 'ghost',
               size: 'sm',
               icon: 'trash',
               disabled: busy !== '' || mergedCleanable.length === 0,
               onClick: cleanupMerged,
             }, String(t.projectCleanupMergedBtn).replace('{n}', String(mergedCleanable.length))),
             h(Btn, {
-              variant: 'ghost',
               size: 'sm',
               icon: 'search',
               disabled: busy !== '',
@@ -494,7 +492,27 @@ export function ProjectDetail(props: any) {
               h('span', { className: 'dshw-save-state', role: 'status' }, msg ? [h(Icon, { key: 'i', name: 'check' }), h('span', { key: 's' }, msg)] : null)),
             err ? h('div', { className: 'dshw-err', role: 'alert' }, h(Icon, { name: 'alert' }), h('span', null, err)) : null))))
 
+    const gateLabel = project.mergeGate === 'both'
+      ? t.mergeGateBoth
+      : project.mergeGate === 'criteria'
+        ? t.mergeGateCriteria
+        : project.mergeGate === 'verify'
+          ? t.mergeGateVerify
+          : t.mergeGateOff
+
     const inspector = h('aside', { className: 'dshw-inspector' },
+      h(Card, null,
+        h(CardHead, { icon: 'sliders', title: t.projectSettings }),
+        h('div', { className: 'dshw-info-table' },
+          h(KV, { label: t.defaultBase }, h('span', { className: 'dshw-mono' }, project.baseBranch || '—')),
+          h(KV, { label: t.branchPrefix }, h('span', { className: 'dshw-mono' }, project.branchPrefix || 'dsh-wt/')),
+          h(KV, { label: t.mergeGate }, h('span', { title: gateLabel, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' } }, gateLabel)),
+          project.setupCommand
+            ? h(KV, { label: t.projectSetupCommand }, h('span', { className: 'dshw-mono', title: project.setupCommand, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' } }, project.setupCommand))
+            : null,
+          project.verifyCommand
+            ? h(KV, { label: t.projectVerifyCommand }, h('span', { className: 'dshw-mono', title: project.verifyCommand, style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' } }, project.verifyCommand))
+            : null)),
       h(Card, { danger: true },
         h(CardHead, { icon: 'alert', title: t.deleteProject }),
         h('p', { className: 'dshw-card-sub' }, t.deleteProjectCardHint),

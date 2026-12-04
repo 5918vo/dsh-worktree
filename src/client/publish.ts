@@ -369,17 +369,10 @@ export function PublishModal(props: PublishModalProps) {
         branchInfo.status === 'error'
           ? h('button', { className: 'dshwd-btn', title: t.retry, disabled: busy, onClick: branchInfo.retry }, '↻')
           : null)),
-      hiddenBranches > 0 || showAllBranches
-        ? h('button', {
-          className: 'dshwd-btn dshwd-btn-ghost',
-          disabled: busy,
-          onClick: () => setShowAllBranches((v: boolean) => !v),
-        }, showAllBranches ? t.hideOtherBranches : String(t.showAllBranches).replace('{n}', String(hiddenBranches)))
-        : null,
       branchInfo.status === 'error'
         ? h('div', { className: 'dshwd-hint dshwd-text-warn' }, t.loadBranchesFailed)
         : null,
-      hiddenBranches || showAllBranches
+      hiddenBranches > 0 || showAllBranches
         ? h('button', {
           className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
           disabled: busy,
@@ -416,7 +409,7 @@ export function PublishModal(props: PublishModalProps) {
       },
       h('option', { value: '' }, t.templateSelect),
       templates.map((item: TaskTemplate) => h('option', { key: item.id, value: item.id }, item.name))))
-      : h('div', { className: 'dshwd-hint' }, t.templateEmpty),
+      : null,
 
     field(t, t.taskDescription, h('textarea', {
       'aria-required': 'true',
