@@ -32,7 +32,7 @@ export function registerSystemRoutes(router: HttpRouter, app: App): void {
       connection: 'keep-alive',
       'x-accel-buffering': 'no',
     })
-    res.write(`event: ready\ndata: ${JSON.stringify({ at: Date.now() })}\n\n`)
+    res.write(': connected\n\n')
     router.sseClients.add(res)
     const keepalive = setInterval(() => {
       try { res.write(': ping\n\n') } catch { router.sseClients.delete(res) }
@@ -105,15 +105,15 @@ export function registerSystemRoutes(router: HttpRouter, app: App): void {
     router.requireToken(req)
     const body = await readJson(req)
     try {
-      sendJson(res, 200, {
-        templates: app.runtime.saveTaskTemplate({
-          id: body.id === undefined ? undefined : String(body.id),
-          name: String(body.name || ''),
-          title: body.title === undefined ? undefined : String(body.title),
-          description: body.description === undefined ? undefined : String(body.description),
-          criteria: Array.isArray(body.criteria) ? body.criteria.map(String) : undefined,
-        }),
+      const templates = app.runtime.saveTaskTemplate({
+        id: body.id === undefined ? undefined : String(body.id),
+        name: String(body.name || ''),
+        title: body.title === undefined ? undefined : String(body.title),
+        description: body.description === undefined ? undefined : String(body.description),
+        criteria: Array.isArray(body.criteria) ? body.criteria.map(String) : undefined,
       })
+      router.emitChange('templates/save')
+      sendJson(res, 200, { templates })
     } catch (error) {
       sendTaskError(res, error)
     }
@@ -122,7 +122,9 @@ export function registerSystemRoutes(router: HttpRouter, app: App): void {
   router.add('templates/delete', 'POST', async (req, res) => {
     router.requireToken(req)
     const body = await readJson(req)
-    sendJson(res, 200, { templates: app.runtime.deleteTaskTemplate(String(body.id || '')) })
+    const templates = app.runtime.deleteTaskTemplate(String(body.id || ''))
+    router.emitChange('templates/delete')
+    sendJson(res, 200, { templates })
   })
 
   router.add('branches', 'GET', async (req, res) => {

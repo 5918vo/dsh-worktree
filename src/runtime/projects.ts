@@ -440,7 +440,7 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
       : []
     if (copied.length) task.copiedFiles = copied
     if (project.setupCommand?.trim()) {
-      task.setupResult = await runShellCommand(project.setupCommand.trim(), task.worktreePath)
+      task.setupResult = await runShellCommand(task.worktreePath, project.setupCommand.trim())
     }
     ctx.store.putTask(task)
   }
@@ -504,7 +504,7 @@ export async function scanOrphanWorktrees(ctx: RuntimeContext, projectId: string
 export async function pruneOrphanWorktrees(
   ctx: RuntimeContext,
   projectId: string,
-): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }> }> {
+): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }>; pruned: boolean }> {
   const project = ctx.store.getProject(projectId)
   if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
   return withRepoLock(ctx, project.repoPath, 'prune-orphans', async () => {
@@ -526,6 +526,6 @@ export async function pruneOrphanWorktrees(
       }
     }
     await gitx.worktreePrune(ctx.gitPath, project.repoPath)
-    return { removed, failed }
+    return { removed, failed, pruned: true }
   })
 }

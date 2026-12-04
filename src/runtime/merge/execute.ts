@@ -171,7 +171,8 @@ async function mergeLocked(ctx: RuntimeContext, task: WorktreeTask, opts: MergeO
     ctx.store.putTask(task)
     const strategy = opts.strategy === 'squash' || opts.strategy === 'ff-only' ? opts.strategy : 'no-ff'
     try {
-      const msg = gitx.mergeCommitMessage(task)
+      const customMsg = (opts.commitMessage || opts.squashMessage || '').trim()
+      const msg = (strategy === 'squash' && customMsg) ? customMsg : gitx.mergeCommitMessage(task)
       if (strategy === 'squash') {
         await gitx.mergeSquash(ctx.gitPath, repoPath, mergeSha, msg, opts.timeoutMs)
       } else if (strategy === 'ff-only') {

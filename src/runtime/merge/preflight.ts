@@ -94,9 +94,9 @@ export async function buildMergePreflight(
   if (!task.mergedAt && (gate === 'verify' || gate === 'both') && project?.verifyCommand?.trim()) {
     const lv = task.lastVerify
     if (!lv || lv.status !== 'ok') {
-      push('verify-incomplete', '尚未通过项目验收命令；请先在概览中运行验收命令并通过后再合并')
+      push('verify-required', '尚未通过项目验收命令；请先在概览中运行验收命令并通过后再合并')
     } else if (tipSha && lv.headSha !== tipSha) {
-      push('verify-incomplete', '任务分支已有新提交，需要重新运行验收命令并通过后再合并')
+      push('verify-stale', '任务分支已有新提交，需要重新运行验收命令并通过后再合并')
     }
   }
 

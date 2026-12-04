@@ -162,11 +162,23 @@ export class Runtime {
     return cleanupMergedTasks(this.ctx, id, opts)
   }
 
+  cleanupMerged(id: string, opts: { deleteBranch?: boolean } = {}): Promise<{ cleaned: string[]; skipped: Array<{ id: string; title: string; reason: string }> }> {
+    return cleanupMergedTasks(this.ctx, id, opts)
+  }
+
   scanOrphanWorktrees(id: string): Promise<OrphanWorktree[]> {
     return scanOrphanWorktrees(this.ctx, id)
   }
 
-  pruneOrphanWorktrees(id: string): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }> }> {
+  scanOrphans(id: string): Promise<OrphanWorktree[]> {
+    return scanOrphanWorktrees(this.ctx, id)
+  }
+
+  pruneOrphanWorktrees(id: string): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }>; pruned: boolean }> {
+    return pruneOrphanWorktrees(this.ctx, id)
+  }
+
+  pruneOrphans(id: string): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }>; pruned: boolean }> {
     return pruneOrphanWorktrees(this.ctx, id)
   }
 
@@ -355,7 +367,15 @@ export class Runtime {
     return runTaskSetup(this.ctx, id)
   }
 
+  runSetup(id: string): Promise<WorktreeTask> {
+    return runTaskSetup(this.ctx, id)
+  }
+
   runTaskVerify(id: string): Promise<WorktreeTask> {
+    return runTaskVerify(this.ctx, id)
+  }
+
+  runVerify(id: string): Promise<WorktreeTask> {
     return runTaskVerify(this.ctx, id)
   }
 
@@ -368,6 +388,10 @@ export class Runtime {
   }
 
   pushTask(id: string, opts: { remote?: string; forceWithLease?: boolean } = {}): Promise<{ remote: string; branch: string; output: string }> {
+    return pushTaskBranch(this.ctx, id, opts)
+  }
+
+  push(id: string, opts: { remote?: string; forceWithLease?: boolean } = {}): Promise<{ remote: string; branch: string; output: string }> {
     return pushTaskBranch(this.ctx, id, opts)
   }
 

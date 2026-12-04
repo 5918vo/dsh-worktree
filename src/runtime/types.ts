@@ -65,6 +65,9 @@ export interface MergeOptions {
   expectedBase?: string
   /** Merge strategy: standard merge commit (`no-ff`, default), `squash`, or `ff-only`. */
   strategy?: MergeStrategy
+  /** Custom commit message when `strategy === 'squash'`. */
+  commitMessage?: string
+  squashMessage?: string
   /** How to handle repo changes that block switching: refuse (default) or stash. */
   dirtyStrategy?: 'refuse' | 'stash'
   /** Override the git merge timeout (tests inject a short one). */
