@@ -189,12 +189,12 @@ export function TopologyView(props: TopologyViewProps) {
                   ),
                   h(
                     'div',
-                    { className: 'dshwd-topo-card-wrap' },
+                    { className: 'dshwd-topo-card-wrap' + cardMod },
                     h(
                       'button',
                       {
                         type: 'button',
-                        className: 'dshwd-topo-card' + cardMod,
+                        className: 'dshwd-topo-card',
                         title: `${boardBranch(task.branch)} · ${String(pendingLabel(t, pendingKind) || boardStatusLabel(t, st))} · +${ahead} · ${dirty > 0 ? fill(t.boardDirtyCount, { n: dirty }) : t.boardClean}`,
                         onClick: () => props.onSelectTask(task.id, view.project.id),
                       },

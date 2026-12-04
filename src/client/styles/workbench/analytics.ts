@@ -7,7 +7,7 @@ export const WORKBENCH_ANALYTICS_CSS = `
 .dshw-board .dshwd-insights-day-bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; height: 48px; border-bottom: 1px solid var(--line); }
 .dshw-board .dshwd-insights-bar { width: 6px; min-height: 0; border-radius: 2px 2px 0 0; background: var(--accent); }
 .dshw-board .dshwd-insights-bar--merged { background: var(--ok); }
-.dshw-board .dshwd-insights-day-label { font-size: 10px; color: var(--text-3); white-space: nowrap; }
+.dshw-board .dshwd-insights-day-label { font-size: 11px; color: var(--text-3); white-space: nowrap; }
 .dshw-board .dshwd-insights-legend { display: flex; gap: 14px; margin-top: 8px; font-size: 11px; color: var(--text-3); }
 .dshw-board .dshwd-insights-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .dshw-board .dshwd-insights-swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
@@ -54,7 +54,7 @@ export const WORKBENCH_ANALYTICS_CSS = `
 .dshw-board .dshwd-depgraph-item--missing { cursor: default; color: var(--text-3); border-style: dashed; background: transparent; }
 .dshw-board .dshwd-depgraph-item--cycle { border-color: var(--err-line); color: var(--err); }
 .dshw-board .dshwd-depgraph-item-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dshw-board .dshwd-depgraph-item-status { flex: none; font-size: 10.5px; color: var(--text-3); }
+.dshw-board .dshwd-depgraph-item-status { flex: none; font-size: 11px; color: var(--text-3); }
 
 /* ---------- risk radar: sortable heuristic signals -------------------------- */
 .dshw-board .dshwd-risk-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-top: 12px; }
@@ -77,5 +77,5 @@ export const WORKBENCH_ANALYTICS_CSS = `
 .dshw-board .dshwd-risk-score--medium { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
 .dshw-board .dshwd-risk-score--low { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); }
 .dshw-board .dshwd-risk-reasons { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 5px; }
-.dshw-board .dshwd-risk-chip { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elevated); color: var(--text-2); font-size: 10.5px; }
+.dshw-board .dshwd-risk-chip { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-elevated); color: var(--text-2); font-size: 11px; }
 `

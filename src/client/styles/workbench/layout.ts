@@ -29,6 +29,7 @@ export const WORKBENCH_LAYOUT_CSS = `
 .dshw-board .dshwd-view-pick { position: relative; flex: 1 1 auto; min-width: 0; }
 .dshw-board .dshwd-view-select { width: 100%; height: 27px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg-canvas); color: var(--text-2); font-size: 11.5px; outline: none; text-overflow: ellipsis; }
 .dshw-board .dshwd-view-select:focus { border-color: var(--accent-line); background: var(--bg-elevated); }
+.dshw-board .dshwd-view-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dshw-board .dshwd-view-btn { flex: none; height: 27px; padding: 0 8px; font-size: 11px; border-radius: 4px; }
 .dshw-board .dshwd-view-delete { flex: none; width: 27px; height: 27px; padding: 0; color: var(--text-3); border-radius: 4px; }
 .dshw-board .dshwd-view-delete:hover:not(:disabled) { color: var(--err); background: var(--err-soft); }
@@ -36,6 +37,7 @@ export const WORKBENCH_LAYOUT_CSS = `
 .dshw-board .dshwd-tag-filter-wrap { position: relative; }
 .dshw-board .dshwd-tag-filter { width: 100%; height: 27px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg-canvas); color: var(--text-2); font-size: 11.5px; outline: none; }
 .dshw-board .dshwd-tag-filter:focus { border-color: var(--accent-line); }
+.dshw-board .dshwd-tag-filter:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .dshw-board .dshwd-rail-tools { display: flex; align-items: center; gap: 6px; }
 .dshw-board .dshwd-archive-toggle { margin-left: auto; height: 27px; padding: 0 8px; font-size: 11px; flex: none; border-radius: 4px; }
 .dshw-board .dshwd-filter { position: relative; flex: 1; min-width: 0; }
@@ -70,12 +72,12 @@ export const WORKBENCH_LAYOUT_CSS = `
 .dshw-board .dshwd-attbar-links { display: flex; flex-wrap: nowrap; flex: none; gap: 8px; margin-left: auto; }
 .dshw-board .dshwd-attbar-link { border: 0; background: transparent; padding: 0; color: var(--accent); font-size: 11px; font-weight: 700; cursor: pointer; }
 .dshw-board .dshwd-attbar-link:hover { text-decoration: underline; }
-.dshw-board .dshwd-attbar-collapse { flex: none; border: 0; background: transparent; color: var(--text-3); font-size: 10.5px; cursor: pointer; padding: 2px 4px; border-radius: 3px; }
+.dshw-board .dshwd-attbar-collapse { flex: none; border: 0; background: transparent; color: var(--text-3); font-size: 11px; cursor: pointer; padding: 2px 4px; border-radius: 3px; }
 .dshw-board .dshwd-attbar-collapse:hover { color: var(--text-1); background: var(--bg-hover); }
 .dshw-board .dshwd-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Project Groups & Crisp Monolith Task Rows */
-.dshw-board .dshwd-rail-list { flex: 1; overflow-y: auto; padding: 6px 8px 16px; }
+.dshw-board .dshwd-rail-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block-start: 48px; padding: 6px 8px 16px; }
 .dshw-board .dshwd-group-head { width: 100%; border: none; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: space-between; padding: 9px 6px 4px; font-size: 11px; font-weight: 600; color: var(--text-2); text-align: left; }
 .dshw-board .dshwd-group-head:hover { color: var(--text-1); }
 .dshw-board .dshwd-item { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: start; gap: 3px; padding: 8px 10px; border-radius: 4px; border: 1px solid transparent; background: transparent; margin-bottom: 2px; transition: background .11s, border-color .11s; }

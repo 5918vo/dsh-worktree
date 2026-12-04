@@ -28,9 +28,9 @@ export const WORKBENCH_RESPONSIVE_CSS = `
   .dshw-board .dshwd-app.dshwd-hide-right,
   .dshw-board .dshwd-app.dshwd-hide-left.dshwd-hide-right { grid-template-columns: minmax(0,1fr); position: relative; }
   .dshw-board .dshwd-rail { display: none; }
-  .dshw-board .dshwd-app:not(.dshwd-hide-left) .dshwd-rail { display: flex; position: absolute; left: 0; top: 0; bottom: 0; width: min(300px, 88%); z-index: 40; background: var(--bg-rail); box-shadow: var(--shadow-drawer); }
+  .dshw-board .dshwd-app:not(.dshwd-hide-left) .dshwd-rail { display: flex; position: absolute; left: 0; top: 0; bottom: 0; width: min(300px, 88%); z-index: 40; background: var(--bg-rail); box-shadow: var(--shadow-drawer); overscroll-behavior: contain; }
   .dshw-board .dshwd-stage, .dshw-board .dshwd-inspector { min-width: 0; }
-  .dshw-board .dshwd-app:not(.dshwd-hide-right) .dshwd-inspector { display: flex; position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; z-index: 45; }
+  .dshw-board .dshwd-app:not(.dshwd-hide-right) .dshwd-inspector { display: flex; position: absolute; left: 0; right: 0; top: 0; bottom: 0; width: 100%; z-index: 45; overscroll-behavior: contain; scroll-padding-block-start: 48px; }
   .dshw-board .dshwd-stage-title-row { flex-direction: column; gap: 10px; }
   .dshw-board .dshwd-stage-title-row > div { min-width: 0; max-width: 100%; }
   .dshw-board .dshwd-stage-title-row > div:last-child { flex-wrap: wrap; flex-shrink: 1; }
@@ -86,6 +86,8 @@ export const WORKBENCH_RESPONSIVE_CSS = `
   .dshw-board .dshwd-btn-mini { min-height: 24px; }
   .dshw-board .dshwd-tab { padding-top: 10px; padding-bottom: 12px; }
   .dshw-board .dshwd-drawer-close, .dshw-board .dshwd-insp-narrow-head .dshwd-btn { width: 32px; height: 32px; }
+  .dshw-board .dshwd-search, .dshw-board .dshwd-input, .dshw-board .dshwd-select,
+  .dshw-board .dshwd-textarea, .dshw-board .dshwd-prompt-input, .dshw-board .dshwd-palette-input { font-size: 16px; }
 }
 
 /* Shared drawer head: the same close affordance for the rail and inspector. */

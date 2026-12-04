@@ -1090,17 +1090,5 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       })
       : null,
 
-    h('footer', { className: 'dshwd-sbar dshwd-mono', 'aria-label': isZh ? '快捷键提示栏' : 'Keyboard shortcuts' },
-      h('div', { className: 'dshwd-sbar-hints' },
-        h('span', null, isZh ? '[1/2/3] 拓扑/聚焦/矩阵' : '[1/2/3] Topology/Focus/Matrix'),
-        h('span', null, isZh ? '[⌘K] 命令面板' : '[⌘K] Palette'),
-        viewMode === 'focus' ? h('span', null, isZh ? '[L] 双屏实时流' : '[L] Split Live') : null,
-        viewMode === 'matrix' ? h('span', null, isZh ? '[J/K] 导航 · [Enter] 打开 · [P] 置顶' : '[J/K] Nav · [Enter] Open · [P] Pin') : null,
-        h('span', null, isZh ? '[N] 发布任务' : '[N] Publish'),
-        viewMode === 'focus' ? h('span', null, isZh ? '[ / ] 侧栏开关' : '[ / ] Sidebars') : null,
-      ),
-      h('span', null, viewMode === 'topology' ? 'LENS · TOPOLOGY' : viewMode === 'matrix' ? 'LENS · MATRIX' : splitLive ? 'COCKPIT · SPLIT LIVE' : 'COCKPIT · SINGLE'),
-    ),
-
     toast ? h('div', { className: 'dshwd-toast dshwd-show' + (toast.error ? ' dshwd-error' : ''), role: toast.error ? 'alert' : 'status' }, toast.message) : null)
 }

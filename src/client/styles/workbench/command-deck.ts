@@ -47,10 +47,11 @@ export const WORKBENCH_COMMAND_DECK_CSS = `
 .dshw-board .dshwd-palette-backdrop { align-items: flex-start; padding-top: 10vh; }
 .dshw-board .dshwd-palette { width: 100%; max-width: 560px; max-height: 70vh; background: var(--bg-modal); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: var(--modal-shadow); display: flex; flex-direction: column; overflow: hidden; }
 .dshw-board .dshwd-palette-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--line); }
+.dshw-board .dshwd-palette-head:has(.dshwd-palette-input:focus-visible) { box-shadow: inset 0 -2px 0 var(--accent); }
 .dshw-board .dshwd-palette-ico { font-size: 15px; color: var(--text-2); }
 .dshw-board .dshwd-palette-input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-1); font-size: 14px; outline: none; }
 .dshw-board .dshwd-palette-input::placeholder { color: var(--text-3); }
-.dshw-board .dshwd-palette-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+.dshw-board .dshwd-palette-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
 .dshw-board .dshwd-palette-group { padding: 8px 10px 4px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-2); }
 .dshw-board .dshwd-palette-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--text-1); text-align: left; cursor: pointer; }
 .dshw-board .dshwd-palette-item.dshwd-on { background: var(--accent-soft); }
@@ -76,15 +77,14 @@ export const WORKBENCH_COMMAND_DECK_CSS = `
 .dshw-board .dshwd-topo-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); align-items: center; min-height: 72px; }
 .dshw-board .dshwd-topo-svg { height: 72px; position: relative; }
 .dshw-board .dshwd-topo-svg svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.dshw-board .dshwd-topo-svg text { font-family: var(--font-mono); font-size: 9.5px; fill: var(--text-3); }
-.dshw-board .dshwd-topo-card-wrap { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
-.dshw-board .dshwd-topo-card-wrap > .dshwd-topo-card { flex: 1; }
-.dshw-board .dshwd-topo-card { display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto auto; align-items: center; gap: 14px; padding: 10px 14px; margin: 4px 0; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-elevated); transition: border-color .12s, background-color .12s, transform .12s; cursor: pointer; text-align: left; }
-.dshw-board .dshwd-topo-card:hover { border-color: var(--accent-line); transform: translateX(3px); }
-.dshw-board .dshwd-topo-card--run { border-color: var(--accent-line); }
-.dshw-board .dshwd-topo-card--review { border-color: var(--warn-line); }
-.dshw-board .dshwd-topo-card--merged { border-color: var(--ok-line); }
-.dshw-board .dshwd-topo-card--err { border-color: var(--err-line); }
+.dshw-board .dshwd-topo-svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--text-3); }
+.dshw-board .dshwd-topo-card-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 14px; margin: 4px 0; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-elevated); transition: border-color .12s, background-color .12s, transform .12s; }
+.dshw-board .dshwd-topo-card-wrap:hover { border-color: var(--accent-line); transform: translateX(3px); }
+.dshw-board .dshwd-topo-card-wrap.dshwd-topo-card--run { border-color: var(--accent-line); }
+.dshw-board .dshwd-topo-card-wrap.dshwd-topo-card--review { border-color: var(--warn-line); }
+.dshw-board .dshwd-topo-card-wrap.dshwd-topo-card--merged { border-color: var(--ok-line); }
+.dshw-board .dshwd-topo-card-wrap.dshwd-topo-card--err { border-color: var(--err-line); }
+.dshw-board .dshwd-topo-card { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto auto; align-items: center; gap: 14px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left; }
 .dshw-board .dshwd-topo-card-title { font-size: 13px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 7px; }
 .dshw-board .dshwd-topo-card-sub { font-size: 11px; color: var(--text-3); margin-top: 3px; display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; white-space: nowrap; }
 .dshw-board .dshwd-topo-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }

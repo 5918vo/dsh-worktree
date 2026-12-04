@@ -73,7 +73,10 @@ export function MatrixView(props: MatrixViewProps) {
   }, [rows, sort, props.runningOf])
 
   const showProject = !props.selectedProjectId
-  const showWork = rows.some(({ tv }) => hasWorkRecord(tv.task) || parseEstimate(tv.task.estimate).ok)
+  const showWork = rows.some(({ tv }) => {
+    const est = parseEstimate(tv.task.estimate)
+    return hasWorkRecord(tv.task) || (est.ok && est.value != null)
+  })
   const allSelected = sortedRows.length > 0 && sortedRows.every((r: Row) => props.selectedIds.has(r.tv.task.id))
   const clamped = sortedRows.length ? Math.min(cursor, sortedRows.length - 1) : 0
 

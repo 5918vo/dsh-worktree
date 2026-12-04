@@ -168,16 +168,16 @@ export function Inspector(props: InspectorProps) {
       h(
         'div',
         { className: 'dshwd-led-matrix' },
-        ledCell(isZh ? '领先提交' : 'Ahead', merged ? 'MERGED' : `+${ahead}`, merged || ahead > 0 ? 'pass' : 'warn'),
-        ledCell(t.uncommitted, dirty === 0 ? 'CLEAN' : `${dirty} DIRTY`, dirty === 0 ? 'pass' : 'warn'),
+        ledCell(isZh ? '领先提交' : 'Ahead', merged ? (isZh ? '已合并' : 'Merged') : `+${ahead}`, merged || ahead > 0 ? 'pass' : 'warn'),
+        ledCell(t.uncommitted, dirty === 0 ? t.boardClean : `${dirty} ${t.changesUnit}`, dirty === 0 ? 'pass' : 'warn'),
         ledCell(
           t.acceptanceCriteria,
-          cItems.length ? `${cProg.checked}/${cProg.total}` : 'N/A',
+          cItems.length ? `${cProg.checked}/${cProg.total}` : '—',
           cItems.length === 0 || cProg.missing === 0 ? 'pass' : 'warn',
         ),
         ledCell(
           isZh ? '冲突干跑' : 'Dry-Run',
-          hasConflict ? 'CONFLICT' : preview && preview.checked ? 'CLEAR' : '—',
+          hasConflict ? (isZh ? '有冲突' : 'Conflict') : preview && preview.checked ? (isZh ? '无冲突' : 'Clear') : '—',
           hasConflict ? 'err' : preview && preview.checked ? 'pass' : '',
         ),
       ),
@@ -258,7 +258,7 @@ export function Inspector(props: InspectorProps) {
         h('span', { className: 'dshwd-kv-k' }, t.worktree),
         h('span', { className: 'dshwd-kv-path-copy' },
           h('span', { className: 'dshwd-kv-v dshwd-mono dshwd-path-wrap', title: cleaned ? '' : worktree },
-            cleaned ? t.cleaned : pathParts(worktree).map((seg, i) => h('span', { key: i }, seg, h('wbr')))),
+            cleaned ? t.cleaned : worktree),
           cleaned
             ? null
             : h('button', {
