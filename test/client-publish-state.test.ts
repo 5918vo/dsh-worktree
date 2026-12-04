@@ -8,8 +8,8 @@ const draft = (extra = {}) => ({
   manualCriteria: '',
   pickedCriteria: [],
   branchName: '',
-  tags: '',
-  priority: 'normal',
+  dueAt: '',
+  estimate: '',
   ...extra,
 })
 
@@ -19,6 +19,7 @@ test('initialPublishForm falls back to the continuation title without a draft', 
   assert.equal(form.description, '')
   assert.deepEqual(form.pickedCriteria, [])
   assert.equal(form.branchName, '')
+  assert.equal(form.dueAt, '', 'no draft means no deadline')
 })
 
 test('initialPublishForm restores every draft field and keeps an explicit empty title', () => {
@@ -36,9 +37,25 @@ test('initialPublishForm restores every draft field and keeps an explicit empty 
   assert.equal(form.branchName, 'feat/x')
 })
 
+test('initialPublishForm restores the planned deadline and drops a malformed one', () => {
+  assert.equal(initialPublishForm(draft({ dueAt: '2026-09-01' })).dueAt, '2026-09-01')
+  assert.equal(initialPublishForm(draft({ dueAt: '2026-09-01' })).dueAt.length, 10)
+  assert.equal(initialPublishForm({ dueAt: null }).dueAt, '')
+  assert.equal(initialPublishForm({ dueAt: 1735689600000 }).dueAt, '1735689600000', 'only a date string is expected here')
+})
+
 test('initialPublishForm ignores malformed pickedCriteria', () => {
   const form = initialPublishForm({ pickedCriteria: 'a,b' })
   assert.deepEqual(form.pickedCriteria, [])
+})
+
+test('initialPublishForm restores only an allowed estimate', () => {
+  assert.equal(initialPublishForm({ estimate: 5 }).estimate, '5')
+  assert.equal(initialPublishForm(draft({ estimate: '8' })).estimate, '8')
+  assert.equal(initialPublishForm({ estimate: '4' }).estimate, '', '4 is not a valid size')
+  assert.equal(initialPublishForm({ estimate: '3.5' }).estimate, '')
+  assert.equal(initialPublishForm({ estimate: null }).estimate, '')
+  assert.equal(initialPublishForm(undefined).estimate, '', 'no draft means no estimate')
 })
 
 test('publishDraftDirty is false for an unchanged form', () => {
@@ -48,12 +65,18 @@ test('publishDraftDirty is false for an unchanged form', () => {
 
 test('publishDraftDirty detects every tracked field', () => {
   const base = draft({ title: 't', description: 'd', manualCriteria: 'm', pickedCriteria: ['a'], branchName: 'b' })
+  const dated = { ...base, dueAt: '2026-09-01' }
+  assert.equal(publishDraftDirty(base, dated), true)
+  assert.equal(publishDraftDirty(dated, base), true, 'clearing a deadline is a change too')
+  assert.equal(publishDraftDirty(dated, { ...dated }), false)
   assert.equal(publishDraftDirty(base, { ...base, title: 't2' }), true)
   assert.equal(publishDraftDirty(base, { ...base, description: 'd2' }), true)
   assert.equal(publishDraftDirty(base, { ...base, manualCriteria: 'm2' }), true)
   assert.equal(publishDraftDirty(base, { ...base, pickedCriteria: ['a', 'b'] }), true)
   assert.equal(publishDraftDirty(base, { ...base, branchName: 'b2' }), true)
   assert.equal(publishDraftDirty(base, { ...base, pickedCriteria: [] }), true)
+  assert.equal(publishDraftDirty(base, { ...base, estimate: '3' }), true, 'choosing a size is a change')
+  assert.equal(publishDraftDirty({ ...base, estimate: '3' }, base), true, 'clearing the size is a change too')
 })
 
 const task = (id, extra = {}) => ({ id, branch: 'dsh-wt/' + id, title: 'task ' + id, ...extra })

@@ -35,6 +35,10 @@ export interface PublishInput {
   tags?: unknown
   /** Display priority; omitted/`normal` stores nothing. */
   priority?: unknown
+  /** Deadline: YYYY-MM-DD, epoch ms, or null; normalized to local midnight. */
+  dueAt?: number | string | null
+  /** Relative size (1/2/3/5/8 points); null/empty clears, other values are rejected. */
+  estimate?: unknown
 }
 
 export interface AddProjectInput {
@@ -43,6 +47,10 @@ export interface AddProjectInput {
   baseBranch?: string
   dirName?: string
   branchPrefix?: string
+  copyFiles?: string[]
+  setupCommand?: string
+  verifyCommand?: string
+  mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
 }
 
 export type MergeStrategy = 'no-ff' | 'squash' | 'ff-only'
@@ -55,12 +63,10 @@ export interface MergeOptions {
   restoreAfter?: boolean
   expectedTip?: string
   expectedBase?: string
+  /** Merge strategy: standard merge commit (`no-ff`, default), `squash`, or `ff-only`. */
+  strategy?: MergeStrategy
   /** How to handle repo changes that block switching: refuse (default) or stash. */
   dirtyStrategy?: 'refuse' | 'stash'
-  /** Merge commit strategy: `no-ff` (default), `squash`, or `ff-only`. */
-  strategy?: MergeStrategy
-  /** Optional custom commit message (for `no-ff` or `squash`). */
-  commitMessage?: string
   /** Override the git merge timeout (tests inject a short one). */
   timeoutMs?: number
 }

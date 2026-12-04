@@ -1,6 +1,6 @@
 import { h } from './ui'
 import type { TaskView } from '../models'
-import { mergeSummaryText, shortSha, taskMergeSummary, type MergeSummary } from './model'
+import { criteria, criteriaProgress, mergeSummaryText, shortSha, taskMergeSummary, type MergeSummary } from './model'
 import { displayPath, pathParts } from './format'
 import { readLive } from './live-session'
 import { SYNC_BUSY, manualSyncCommand, mergePreviewFiles, mergeRiskChip, previewFilesText, previewNoCheck, syncApplicable } from './review-surfaces'
@@ -59,10 +59,9 @@ export function Inspector(props: InspectorProps) {
   const error = state.phase === 'error' ? state.message : ''
   const merged = (snap.merged === true) || snap.status === 'merged' || (snap.status === 'cleaned' && !!task.mergedAt)
   const cleaned = snap.status === 'cleaned'
-  // The blocker list is owned by the stage: showing it here too repeated the
-  // same sentence twice. Only treat merge gate reasons as "blocked" when the
-  // task actually has commits eligible for merging; merged, cleaned or
-  // no-commit tasks should show their true status instead of a false alarm.
+  // Only treat merge gate reasons as "blocked" when the task actually has
+  // commits eligible for merging; merged, cleaned or no-commit tasks show
+  // their true status instead of a false alarm.
   const mergeApplicable = !cleaned && !(merged && !snap.postMergeAhead) && (Number(snap.worktree && snap.worktree.ahead) > 0 || Number(snap.postMergeAhead) > 0)
   const gateBlocked = mergeApplicable && Array.isArray(props.mergeReasons) && props.mergeReasons.length > 0
   // A busy or stashed task must not lose its worktree/record from under it.
@@ -71,7 +70,19 @@ export function Inspector(props: InspectorProps) {
   const hasStashes = Array.isArray(props.stashes) && props.stashes.length > 0
   const summary: MergeSummary = gateBlocked ? { key: 'blocked', tone: 'warn' } : taskMergeSummary(snap, task, preview, state.phase, error)
   const dotClass = summary.tone === 'err' ? 'dshwd-text-err' : summary.tone === 'warn' ? 'dshwd-text-warn' : summary.tone === 'ok' ? 'dshwd-text-ok' : 'dshwd-text-muted'
+  const ahead = Number(snap.worktree && snap.worktree.ahead) || 0
   const dirty = Number(snap.worktree && snap.worktree.dirtyCount) || 0
+  const cItems = criteria(task, snap.status)
+  const cProg = criteriaProgress(cItems)
+  const hasConflict = !!(preview && preview.conflict)
+  const isZh = String(t.publish || '').includes('发布')
+  const ledCell = (label: string, value: string, tone: 'pass' | 'warn' | 'err' | '') =>
+    h(
+      'div',
+      { className: 'dshwd-led-cell' + (tone ? ' dshwd-led-cell--' + tone : '') },
+      h('span', { className: 'dshwd-led-k' }, label),
+      h('span', { className: 'dshwd-led-v' }, value),
+    )
   // Merge-preview extras: one risk chip, the files it is about, and the
   // base-sync escape hatch. All live inside the merge-check section so the
   // panel never stacks two near-identical warnings.
@@ -94,7 +105,7 @@ export function Inspector(props: InspectorProps) {
         : null,
       canSync && props.onGitSync && !cleaned && dirty === 0 && !agentBusy
         ? h('button', {
-          className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+          className: 'dshwd-btn dshwd-btn-mini',
           disabled: props.busy !== '',
           title: t.gitSyncHint,
           onClick: () => props.onGitSync!('merge'),
@@ -111,6 +122,14 @@ export function Inspector(props: InspectorProps) {
             else props.onSyncBaseline(riskFiles)
           },
         }, manualSync ? t.syncManual : syncing ? t.syncingBaseline : t.syncBaseline)
+        : null,
+      canSync && props.onGitSync && !cleaned && dirty === 0 && !agentBusy
+        ? h('button', {
+          className: 'dshwd-btn dshwd-btn-mini',
+          disabled: props.busy !== '',
+          title: t.gitSyncHint,
+          onClick: () => props.onGitSync!('merge'),
+        }, props.busy === 'sync-git' ? t.syncingBaseline : t.gitSyncBtn)
         : null,
       canSync && manualSync
         ? h('div', { style: { flexBasis: '100%', fontSize: '11px', color: 'var(--text-3)', lineHeight: '1.5' } }, t.syncManualHint)
@@ -139,14 +158,29 @@ export function Inspector(props: InspectorProps) {
           onClick: props.onClose,
         }, '×'))
       : null,
-    // First screen is the verdict: one sentence, then the two shas it is about,
-    // then the risks and the way to clear them. The stage still owns the full
-    // blocker list, so this panel never repeats it.
+    // First screen is the verdict + 4-LED Flight-Check matrix: one sentence,
+    // four readiness LEDs, then base/head shas and risk actions.
     h('section', { className: 'dshwd-insp-sec dshwd-insp-merge' },
       h('div', { className: 'dshwd-insp-title' }, t.mergeCheck),
       h('div', { className: 'dshwd-insp-verdict dshwd-verdict-' + (summary.tone || 'muted') },
         h('span', { className: 'dshwd-verdict-dot ' + dotClass, 'aria-hidden': 'true' }, '●'),
         h('span', { className: 'dshwd-verdict-text' }, mergeSummaryText(t, summary))),
+      h(
+        'div',
+        { className: 'dshwd-led-matrix' },
+        ledCell(isZh ? '领先提交' : 'Ahead', merged ? 'MERGED' : `+${ahead}`, merged || ahead > 0 ? 'pass' : 'warn'),
+        ledCell(t.uncommitted, dirty === 0 ? 'CLEAN' : `${dirty} DIRTY`, dirty === 0 ? 'pass' : 'warn'),
+        ledCell(
+          t.acceptanceCriteria,
+          cItems.length ? `${cProg.checked}/${cProg.total}` : 'N/A',
+          cItems.length === 0 || cProg.missing === 0 ? 'pass' : 'warn',
+        ),
+        ledCell(
+          isZh ? '冲突干跑' : 'Dry-Run',
+          hasConflict ? 'CONFLICT' : preview && preview.checked ? 'CLEAR' : '—',
+          hasConflict ? 'err' : preview && preview.checked ? 'pass' : '',
+        ),
+      ),
       h('div', { className: 'dshwd-kv', style: { marginTop: '8px' } },
         h('span', { className: 'dshwd-kv-k' }, t.boardTargetBase),
         h('span', { className: 'dshwd-kv-v dshwd-mono', title: props.baseSha }, `${props.baseLabel} @ ${shortSha(props.baseSha)}`)),
@@ -167,7 +201,7 @@ export function Inspector(props: InspectorProps) {
           props.onPush
             ? h('button', {
               type: 'button',
-              className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini',
+              className: 'dshwd-btn dshwd-btn-mini',
               disabled: props.busy !== '' || !task.branch,
               onClick: props.onPush,
             }, props.busy === 'push' ? t.pushingBranch : t.pushBranchBtn)
@@ -175,7 +209,7 @@ export function Inspector(props: InspectorProps) {
           props.onCreatePr
             ? h('button', {
               type: 'button',
-              className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini',
+              className: 'dshwd-btn dshwd-btn-mini',
               disabled: props.busy !== '' || !task.branch || merged,
               onClick: props.onCreatePr,
             }, props.busy === 'pr' ? t.creatingPr : t.createPrBtn)
@@ -220,11 +254,11 @@ export function Inspector(props: InspectorProps) {
         : null,
       // One worktree path only (the row *is* the copy affordance). Segments wrap
       // at separators, so a long path breaks at directory boundaries.
-      h('div', { className: 'dshwd-kv dshwd-kv-path' },
+      h('div', { className: 'dshwd-kv dshwd-kv-path', style: { alignItems: 'flex-start' } },
         h('span', { className: 'dshwd-kv-k' }, t.worktree),
         h('span', { className: 'dshwd-kv-path-copy' },
           h('span', { className: 'dshwd-kv-v dshwd-mono dshwd-path-wrap', title: cleaned ? '' : worktree },
-            cleaned ? t.cleaned : worktree),
+            cleaned ? t.cleaned : pathParts(worktree).map((seg, i) => h('span', { key: i }, seg, h('wbr')))),
           cleaned
             ? null
             : h('button', {
@@ -235,9 +269,9 @@ export function Inspector(props: InspectorProps) {
             }, '⧉'))),
       !cleaned && props.onOpenWorktree
         ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('terminal') }, t.openInTerminal),
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('explorer') }, t.openInExplorer),
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('editor') }, t.openInEditor))
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('terminal') }, t.openInTerminal),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('explorer') }, t.openInExplorer),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('editor') }, t.openInEditor))
         : null),
 
     h('section', { className: 'dshwd-insp-sec' },

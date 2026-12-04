@@ -15,12 +15,22 @@ const T: any = {
   pendingQuestion: '待回答',
   attentionRecovery: '需要恢复',
   attentionBroken: '异常任务',
+  attentionStalledDays: '停滞 {n} 天',
   sessionRunning: '会话运行中',
   sessionIdle: '空闲',
   sessionInterrupted: '会话中断',
   sessionError: '会话异常',
+  taskDueOverdue: '逾期 {n} 天',
+  taskDueToday: '今天到期',
+  taskDueSoon: '{n} 天后到期',
+  taskDueHint: '按本地日历日计算；逾期任务会进入「逾期」筛选。',
+  taskDepsBlocked: '等待 {n} 项前置',
   acceptanceCriteria: '验收标准',
   'boardCriteriaProgress': '已核对 {n}/{total}',
+  taskWorkTiming: '计时中',
+  taskWorkTimingHint: '从 {time} 开始计时',
+  taskEstimate: '规模估算',
+  taskEstimatePoints: '{n} 点',
   priorityHigh: '高',
   priorityLow: '低',
   postMergeBadge: '基线已前移 {n} 个提交',
@@ -36,8 +46,12 @@ function input(over: Partial<RailSignalsInput> = {}): RailSignalsInput {
     health: null,
     running: false,
     attention: {},
+    deps: null,
+    due: null,
     criteria: { checked: 0, total: 0 },
+    estimate: null,
     tags: [],
+    timerClock: '',
     postMergeAhead: 0,
     priority: 'normal',
     ...over,
@@ -58,28 +72,27 @@ test('a pending decision replaces the status chip and keeps its tone', () => {
 })
 
 test('the single alarm slot goes to the most urgent signal', () => {
-  // broken (12) wins over post-merge (20), session (30) and a high priority (60).
+  // broken (12) wins over overdue (22), dependencies (40) and a high priority (60).
   const row = railRowSignals(input({
-    attention: { primaryAlert: 'broken', extraAlerts: ['session'] },
-    health: { kind: 'error', message: 'boom' },
-    postMergeAhead: 2,
+    attention: { primaryAlert: 'broken', extraAlerts: ['stalled'], stalledDays: 4 },
+    due: { kind: 'overdue', days: 2 },
+    deps: { blocked: true, open: [{ title: '接上 API' }, { title: '补测试' }] },
     priority: 'high',
   }))
   assert.equal(row.lead?.kind, 'broken')
-  assert.deepEqual(row.more.map((signal) => signal.kind), ['post-merge', 'session', 'priority-high'])
+  assert.deepEqual(row.more.map((signal) => signal.kind), ['overdue', 'deps', 'stalled', 'priority-high'])
 })
 
 test('severity order is stable and independent of candidate order', () => {
   const row = railRowSignals(input({
     priority: 'high',
-    taskStatus: 'review',
-    criteria: { checked: 1, total: 3 },
-    health: { kind: 'interrupted' },
-    attention: { primaryAlert: 'session' },
+    timerClock: '09:30',
+    deps: { blocked: true, open: [{ title: 'a' }] },
+    due: { kind: 'soon', days: 2 },
     postMergeAhead: 3,
   }))
-  assert.equal(row.lead?.kind, 'post-merge')
-  assert.deepEqual(row.more.map((signal) => signal.kind), ['session', 'criteria', 'priority-high'])
+  // Blocks (40) outrank the deadline (44), a stall (46), the timer and priority.
+  assert.deepEqual(row.more.map((signal) => signal.kind), ['deps', 'due-soon', 'timer', 'priority-high'])
   const ranks = row.more.map((signal) => SIGNAL_RANK[signal.kind])
   assert.deepEqual([...ranks].sort((a, b) => a - b), ranks)
 })
@@ -110,34 +123,42 @@ test('acceptance progress uses task lifecycle, not session pending kind', () => 
 })
 
 test('static metadata stays out of the row but survives in the candidate list', () => {
-  const row = railRowSignals(input({ tags: ['api', 'ui', 'docs'], priority: 'low' }))
+  const row = railRowSignals(input({ tags: ['api', 'ui', 'docs'], estimate: 5, priority: 'low' }))
   assert.equal(row.lead, null)
   assert.deepEqual(row.more, [])
-  const candidates = railSignals(input({ tags: ['api', 'ui', 'docs'], priority: 'low' }))
+  const candidates = railSignals(input({ tags: ['api', 'ui', 'docs'], estimate: 5, priority: 'low' }))
   const tags = candidates.find((signal) => signal.kind === 'tags')
   assert.equal(tags?.label, '#api #ui')
   assert.equal(tags?.title, 'api, ui, docs')
+  assert.equal(candidates.find((signal) => signal.kind === 'estimate')?.label, '5 点')
   assert.equal(candidates.find((signal) => signal.kind === 'priority-low')?.label, '低')
 })
 
 test('a low priority with an alarm keeps the alarm and drops the quiet chip', () => {
-  const row = railRowSignals(input({ priority: 'low', postMergeAhead: 1 }))
-  assert.equal(row.lead?.kind, 'post-merge')
+  const row = railRowSignals(input({ priority: 'low', due: { kind: 'today', days: 0 } }))
+  assert.equal(row.lead?.kind, 'due-today')
   assert.deepEqual(row.more, [])
 })
 
+test('dependencies keep every blocking title in the hover text', () => {
+  const row = railRowSignals(input({ deps: { blocked: true, open: [{ title: '接上 API' }, { title: '补测试' }] } }))
+  assert.equal(row.lead?.label, '等待 2 项前置')
+  assert.equal(row.lead?.title, '接上 API, 补测试')
+})
+
 test('empty values never produce an empty chip', () => {
-  const row = railRowSignals(input({ tags: ['', '  '] }))
+  const row = railRowSignals(input({ tags: ['', '  '], estimate: null, deps: { blocked: true, open: [] } }))
   assert.equal(row.lead, null)
   assert.deepEqual(row.more, [])
-  assert.equal(alertText(T, 'unknown', '', null), '')
+  assert.equal(alertText(T, 'stalled', '', null, undefined), '停滞 0 天')
 })
 
 test('tones and icons do not rely on colour alone', () => {
   assert.equal(alertTone('broken'), 'err')
   assert.equal(alertTone('session'), 'err')
-  assert.equal(alertTone('recovery'), 'warn')
+  assert.equal(alertTone('deps'), 'warn')
   assert.equal(signalIcon('criteria'), 'checkCircle')
+  assert.equal(signalIcon('timer'), 'clock')
   assert.equal(signalIcon('priority-high'), 'arrowUp')
   assert.equal(signalIcon('broken'), 'alert')
   assert.equal(signalIcon('tags'), 'circle')

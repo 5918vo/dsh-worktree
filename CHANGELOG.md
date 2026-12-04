@@ -2,6 +2,45 @@
 
 本文件记录 `@5318vo/dsh-worktree` 的版本变更。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.2.0] - 2026-12-03 · Flight Deck 极简纯黑酸柠 · 双屏驾驶舱与分支拓扑
+
+### 视觉与交互全面重塑（Editorial Monolith）
+
+- **极简纯黑酸柠视觉体系**：暗色采用纯黑画布（`#000000`）+ 电光酸柠强调色（`#C6FF00`）+ 精密 `3px–6px` 微倒角；亮色采用极简画廊白（`#FFFFFF`）+ 纯黑主按钮（`#09090B`），所有三级元数据与错误提示严格满足 WCAG AA 对比度标准。
+- **零冗余 44px 统一遥测顶栏**：彻底消除旧版左栏与中栏的重复头部，整合项目切换胶囊、实时舰队脉冲（`N RUN · M REV`）、三透镜切换器（`[1]` 拓扑 / `[2]` 聚焦 / `[3]` 矩阵）、`⌘K` 命令面板与核心操作；底部新增 `24px` 快捷键遥测条。
+- **聚焦双屏驾驶舱（Focus Cockpit，默认视图）**：
+  - 左栏 Rail 收窄至 `268px`，搜索框单行化，将保存视图、注意力筛选、标签筛选与归档收纳进带激活角标的「筛选」抽屉。
+  - 中栏 Stage 移除冗余顶栏，合并分支路由与实时工时秒表至 Hero 顶部，配备 `1px` 五段生命周期进度轨；新增「`◫ 同屏监看实时流`」双屏模式（默认开启，快捷键 `L`），左侧查看描述/验收/属性，右侧常驻 Agent 实时终端与快捷追问，无需来回切 Tab。
+  - 任务优先级（低/中/高）与规模估算（`—/1/2/3/5/8`）升级为一键直达的触感分段按钮组。
+  - 右栏 Inspector 升级为 **4-LED Flight-Check 合并就绪矩阵**（领先提交 / 未提交改动 / 验收标准 / 冲突干跑）。
+- **Git Worktree 实时分支拓扑（`[1]` Topology）**：点阵画布配合 SVG 三次贝塞尔曲线可视化展示各仓库 `TRUNK` 主干与并行 worktree 分叉、提交珠、运行脉冲环及验收状态，取代通用四列看板。
+- **高速键盘任务分诊矩阵（`[3]` Matrix）**：单行高密度运维表格，支持 `j` / `k` 导航、`Enter` 进入聚焦驾驶舱与 `p` 快捷置顶。
+- 同步更新 `docs/frontend-design.md` 前端设计文档。
+
+## [2.1.0] - 2026-12-03 · Command Deck 全新交互与双视图工作台
+
+### 新增与重构
+
+- 全局顶部命令栏（CommandBar）：集成品牌标识、项目快捷切换胶囊、全局命令搜索触发器、`工作台 / 看板` 双视图切换、快速发布、主题切换与检视器开关。
+- 全局命令面板（`Ctrl/Cmd+K` Command Palette）：支持键盘 `↑ / ↓ / Enter / Esc` 模糊检索任意任务、分支、项目并一键触发高频命令。
+- 四列看板视图（Kanban Mission Board）：按 `待开始 / 开发中与验收中 / 待验收合并 / 已合并` 四列展示全部任务卡片，支持置顶、快捷操作与一键跳转详情，视图模式自动持久化。
+- 任务工作台（Stage）交互升级：新增 5 阶段可视化生命周期进度条（Lifecycle Stepper）、宽屏双栏 Bento 概览网格、验收清单进度条，以及代码变更页左侧文件快速跳转导航栏。
+
+## [2.0.0] - 2026-12-03 · 架构全量模块化与 Orbital Studio 前端重构
+
+### 前端 UI 重构（Orbital Studio）
+
+- 全新明暗双主题色板与层次体系：暗色采用深海石墨画布（`#090b10`）+ 层次卡片（`#10141d`）+ 电光靛蓝主色（`#6366f1` / `#818cf8`）；亮色采用瓷白画布（`#f8fafc`）+ 纯白浮雕卡片 + 深靛蓝主色（`#4f46e5`），所有元数据文字与错误提示继续满足 WCAG AA 对比度标准。
+- 全新三栏空间与组件视觉：左栏 Rail（`292px`）升级为圆角任务卡片流、选中态 3px 左侧靛蓝指示条与悬浮操作栏；中央 Stage 升级为 50px 磨砂玻璃顶栏、胶囊式分支面包屑、顶部环境微光 Hero 标题区、分段胶囊 Tab 切换器与 Bento 圆角内容卡片组；右栏 Inspector（`304px`）重构为独立微卡片组；项目总览升级为 4 列 Bento KPI 指标卡，弹窗升级为 14px 圆角磨砂壳层与胶囊 Toast。
+- 同步更新 `docs/frontend-design.md` 前端设计文档。
+
+### 架构重构（保留 100% 既有功能）
+
+- 存储层：`src/store.ts` 拆分为 `src/store/{types,io,lock,instances,task-ops,migration,index}.ts`。
+- 接口与工具层：`src/http.ts` 拆分为 `src/http/{core,index}.ts` 与 `src/http/routes/{system,projects,tasks}.ts`；`src/tools.ts` 拆分为 `src/tools/{format,schemas,index}.ts`。
+- 合并引擎：`src/runtime/merge.ts` 拆分为 `src/runtime/merge/{preview,preflight,execute,reconcile,index}.ts`。
+- 前端代码与样式：`src/client/stage.ts`、`src/client/rail.ts`、`src/client/project-detail.ts` 与 142 KB 样式表全部拆分为领域子模块包。
+
 ## [1.15.0] - 2026-11-23 · 执行节奏与风险可视化
 
 ### 新增

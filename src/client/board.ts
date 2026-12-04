@@ -29,7 +29,12 @@ import {
   type TaskAttention,
 } from './task-attention'
 import { deriveActionGate } from './action-gate'
+import { dueStateOf } from '../task-meta'
 import { ConfirmDialog, StashDiffModal, type ConfirmState, type StashViewState } from './board/dialogs'
+import { CommandBar, type BoardViewMode } from './board/command-bar'
+import { CommandPalette } from './board/command-palette'
+import { TopologyView } from './board/topology'
+import { MatrixView } from './board/matrix'
 import { useBoardData } from './board/use-board-data'
 import { useBoardActions } from './board/use-board-actions'
 import {
@@ -55,8 +60,13 @@ import {
   type SavedView,
   type ViewState,
 } from './saved-views'
+import { stalledDays } from './staleness'
+import { compareTaskOrder } from '../task-meta'
+import { dependencyStatus, isDependencyDone, isSameProject } from '../task-deps'
 
 const THEME_KEY = 'dshw-board:theme'
+const VIEW_MODE_KEY = 'dshw-board:view-mode'
+const SPLIT_LIVE_KEY = 'dshw-board:split-live'
 let boardStyleEl: HTMLStyleElement | null = null
 let boardStyleRefs = 0
 
@@ -122,8 +132,36 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const [partialRestore, setPartialRestore] = React.useState(null as { restoreFailed: boolean; reason: string } | null)
   const [toast, setToast] = React.useState(null as { message: string; error?: boolean } | null)
   const [notice, setNotice] = React.useState(null as { message: string } | null)
-  const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [narrow, setNarrow] = React.useState(false)
+  const [paletteOpen, setPaletteOpen] = React.useState(false)
+  const [viewMode, setViewModeState] = React.useState(() => {
+    try {
+      const stored = localStorage.getItem(VIEW_MODE_KEY)
+      if (stored === 'topology' || stored === 'kanban') return 'topology' as BoardViewMode
+      if (stored === 'matrix') return 'matrix' as BoardViewMode
+      return 'focus' as BoardViewMode
+    } catch {
+      return 'focus' as BoardViewMode
+    }
+  })
+  const setViewMode = (next: BoardViewMode) => {
+    setViewModeState(next)
+    try { localStorage.setItem(VIEW_MODE_KEY, next) } catch { /* noop */ }
+  }
+  const [splitLive, setSplitLiveState] = React.useState(() => {
+    try {
+      return localStorage.getItem(SPLIT_LIVE_KEY) !== '0'
+    } catch {
+      return true
+    }
+  })
+  const toggleSplitLive = () => {
+    setSplitLiveState((prev: boolean) => {
+      const next = !prev
+      try { localStorage.setItem(SPLIT_LIVE_KEY, next ? '1' : '0') } catch { /* noop */ }
+      return next
+    })
+  }
   const [theme, setTheme] = React.useState(() => {
     let stored = ''
     try { stored = localStorage.getItem(THEME_KEY) || '' } catch { /* storage may be disabled */ }
@@ -140,7 +178,6 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const compactRef = React.useRef(false)
   const narrowRef = React.useRef(false)
   const searchRef = React.useRef(null as HTMLInputElement | null)
-  const visibleOrderRef = React.useRef([] as Array<{ id: string; projectId: string }>)
   const toastTimer = React.useRef(null as ReturnType<typeof setTimeout> | null)
 
   // An error toast vanishes in 6s; the same text also becomes a sticky inline
@@ -310,7 +347,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     if (!focusStage.current) return
     focusStage.current = false
     const root: any = rootRef.current
-    const btn: any = root && root.querySelector('.dshwd-stage .dshwd-topbar button')
+    const btn: any = root && root.querySelector('.dshwd-stage .dshwd-hero-route button, .dshwd-stage .dshwd-topbar button, .dshwd-stage button')
     if (btn && typeof btn.focus === 'function') btn.focus()
   }, [selectedTaskId, tab])
 
@@ -326,11 +363,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (shortcutsOpen) {
-        if (e.key === 'Escape' || e.key === '?') { e.preventDefault(); setShortcutsOpen(false) }
-        return
-      }
-      if (publishOpen || addOpen || confirm || stashView) {
+      if (publishOpen || addOpen || confirm || stashView || paletteOpen) {
         // Every overlay owns its own Escape/focus lifecycle (shared dialog
         // hook or the host modal), so the board must not close them twice.
         return
@@ -340,9 +373,21 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       // Do not steal keys from the host's chat composer or any other widget.
       if (root && active && active !== document.body && !root.contains(active)) return
       const typing = active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable)
-      if (!typing && (e.key === '/' || ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k'))) {
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k') {
         e.preventDefault()
-        if (searchRef.current) searchRef.current.focus()
+        setPaletteOpen(true)
+        return
+      }
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === '1') { e.preventDefault(); setViewMode('topology'); return }
+        if (e.key === '2') { e.preventDefault(); setViewMode('focus'); return }
+        if (e.key === '3') { e.preventDefault(); setViewMode('matrix'); return }
+        if (e.key.toLowerCase() === 'l' && viewMode === 'focus') { e.preventDefault(); toggleSplitLive(); return }
+      }
+      if (!typing && e.key === '/') {
+        e.preventDefault()
+        if (viewMode !== 'focus') setPaletteOpen(true)
+        else if (searchRef.current) searchRef.current.focus()
         return
       }
       if (!typing && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); openPublish(); return }
@@ -350,34 +395,13 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
         const next = dismissDrawer({ railHidden, inspectorHidden }, narrow, !!selectedTask)
         if (next.closed) { e.preventDefault(); setDrawers(next.state); return }
       }
-      if (!typing && !e.metaKey && !e.ctrlKey && e.key === '?') { e.preventDefault(); setShortcutsOpen(true); return }
-      if (!typing && e.key === '[') { e.preventDefault(); toggleSide('rail'); return }
-      if (!typing && e.key === ']') { e.preventDefault(); toggleSide('inspector'); return }
-      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        if (e.key === 'j' || e.key === 'ArrowDown' || e.key === 'k' || e.key === 'ArrowUp') {
-          const list = visibleOrderRef.current
-          if (list.length) {
-            e.preventDefault()
-            const delta = (e.key === 'j' || e.key === 'ArrowDown') ? 1 : -1
-            const idx = list.findIndex((item: { id: string; projectId: string }) => item.id === selectedTaskId)
-            const next = idx < 0
-              ? (delta > 0 ? list[0] : list[list.length - 1])
-              : list[(idx + delta + list.length) % list.length]
-            if (next) selectTask(next.id, next.projectId)
-            return
-          }
-        }
-        if (selectedTaskId && (e.key === '1' || e.key === '2' || e.key === '3')) {
-          e.preventDefault()
-          setTab(e.key === '1' ? 'overview' : e.key === '2' ? 'live' : 'diff')
-          return
-        }
-      }
+      if (!typing && viewMode === 'focus' && e.key === '[') { e.preventDefault(); toggleSide('rail'); return }
+      if (!typing && viewMode === 'focus' && e.key === ']') { e.preventDefault(); toggleSide('inspector'); return }
       if (e.key === 'Escape' && active === searchRef.current && query) setQuery('')
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [query, publishOpen, addOpen, confirm, stashView, shortcutsOpen, busy, selectedProjectId, views, narrow, railHidden, inspectorHidden, selectedTaskId])
+  }, [query, publishOpen, addOpen, confirm, stashView, paletteOpen, viewMode, busy, selectedProjectId, views, narrow, railHidden, inspectorHidden, selectedTaskId])
 
   const selectTask = (id: string, projectId?: string) => {
     const found = views.flatMap((v: ProjectView) => v.tasks).find((x: TaskView) => x.task.id === id)
@@ -385,6 +409,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     setSelectedTaskId(id)
     if (owner) setSelectedProjectId(owner)
     setTab('overview')
+    if (viewMode !== 'focus') setViewMode('focus')
     const picked = selectionDrawerState({ railHidden, inspectorHidden }, narrow)
     if (picked.focusStage) {
       drawerReturn.current = null
@@ -565,11 +590,46 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
         running: sid ? !!sessionMap[sid] : false,
         health: sid ? healthMap[sid] || null : null,
         stale: !!err,
+        stalledDays: stalledDays(tv.task, tv.snapshot),
+        // Overdue comes from the stored deadline; a task can be overdue and
+        // stalled at the same time (they are separate categories).
+        overdueDays: (() => {
+          const due = dueStateOf(tv.task.dueAt)
+          return due && due.kind === 'overdue' ? due.days : 0
+        })(),
       }))
     }
     return map
   }, [allViews, pendingMap, sessionMap, healthMap, err])
   const attentionOf = React.useCallback((tv: TaskView) => attentionMap.get(tv.task.id) || EMPTY_ATTENTION, [attentionMap])
+  // Dependencies are resolved against every task, archived or not, so a chip
+  // never flaps while the archive toggle changes what the list shows.
+  const taskLookup = React.useMemo(() => {
+    const map = new Map<string, any>()
+    for (const tv of allViews) map.set(tv.task.id, tv.task)
+    return map
+  }, [allViews])
+  const depsOf = React.useCallback((task: any) => dependencyStatus(task, taskLookup), [taskLookup])
+  const dependencyItems = React.useMemo(() => {
+    if (!selectedTask) return undefined
+    const ids: string[] = Array.isArray(selectedTask.task.dependsOn) ? selectedTask.task.dependsOn : []
+    return ids.map((id) => {
+      const dep = taskLookup.get(id)
+      if (!dep) return { id, title: id, done: false, missing: true }
+      return { id, title: String(dep.title || id), done: isDependencyDone(dep), missing: false }
+    })
+  }, [selectedTask, taskLookup])
+  const dependencyOptions = React.useMemo(() => {
+    if (!selectedTask) return undefined
+    return allViews
+      .filter((tv) => tv.task.id !== selectedTask.task.id
+        && !tv.task.archivedAt
+        && !tv.task.cleanedAt
+        && isSameProject(selectedTask.task, tv.task))
+      .slice()
+      .sort((a, b) => compareTaskOrder(a.task, b.task))
+      .map((tv) => ({ id: tv.task.id, title: String(tv.task.title || tv.task.id), done: isDependencyDone(tv.task) }))
+  }, [allViews, selectedTask])
   const visibleTasks = React.useMemo(() => {
     const out: TaskView[] = []
     for (const view of shownViews) for (const tv of view.tasks) out.push(tv)
@@ -585,7 +645,6 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     (task: any) => pendingLabel(t, pendingOf(task)),
     tagFilter,
   )
-  visibleOrderRef.current = filtered.flatMap((view: ProjectView) => view.tasks.map((tv: TaskView) => ({ id: tv.task.id, projectId: view.project.id })))
   // Only an actually empty result may own the rail; a search or filter that
   // still matched rows must keep rendering them. While the first load is in
   // flight, show nothing rather than claiming there are no projects.
@@ -600,17 +659,69 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     selectTask(tv.task.id, projectId)
   }
 
-  return h('div', {
-    ref: rootRef,
-    className: 'dshw-board',
-    'data-theme': theme,
-    'data-stage-status': selectedTask && status ? status.key : 'project',
-  },
-    h('div', {
-      className: 'dshwd-app'
-        + (railHidden ? ' dshwd-hide-left' : '')
-        + (inspectorHidden || !selectedTask ? ' dshwd-hide-right' : ''),
-    },
+  const isZh = String(t.publish || '').includes('发布')
+
+  return h('div', { ref: rootRef, className: 'dshw-board dshwd-deck', 'data-theme': theme },
+    h(CommandBar, {
+      t,
+      views: shownViews,
+      selectedProjectId,
+      selectedTaskId,
+      viewMode,
+      theme,
+      railHidden,
+      inspectorHidden,
+      runningOf,
+      onViewMode: setViewMode,
+      onSelectProject: (pid: string) => {
+        if (viewMode !== 'focus') {
+          setSelectedProjectId(selectedProjectId === pid ? '' : pid)
+        } else {
+          selectProject(pid)
+        }
+      },
+      onClearProject: () => {
+        setSelectedProjectId('')
+        setSelectedTaskId('')
+      },
+      onOpenPalette: () => setPaletteOpen(true),
+      onPublish: () => openPublish(selectedProjectId || undefined),
+      onAddProject: () => setAddOpen(true),
+      onToggleTheme: toggleTheme,
+      onToggleRail: () => toggleSide('rail'),
+      onToggleInspector: () => toggleSide('inspector'),
+    }),
+    viewMode === 'topology'
+      ? h(TopologyView, {
+        t,
+        views: filtered,
+        selectedProjectId,
+        runningOf,
+        pendingOf,
+        onSelectTask: selectTask,
+        onSelectProject: (pid: string) => {
+          setViewMode('focus')
+          selectProject(pid)
+        },
+        onPublish: (pid?: string) => openPublish(pid),
+      })
+      : viewMode === 'matrix'
+        ? h(MatrixView, {
+          t,
+          views: filtered,
+          selectedProjectId,
+          runningOf,
+          pendingOf,
+          attentionOf,
+          onSelectTask: selectTask,
+          onQuick: runQuick,
+          onPinTask: actions.runPin,
+        })
+        : h('div', {
+        className: 'dshwd-app'
+          + (railHidden ? ' dshwd-hide-left' : '')
+          + (inspectorHidden || !selectedTask ? ' dshwd-hide-right' : ''),
+      },
       h(Rail, {
         t,
         views: filtered,
@@ -629,6 +740,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
         pendingOf,
         healthOf,
         attentionOf,
+        depsOf,
         counts,
         attentionTotal: counts.total,
         attentionStale: !!err,
@@ -675,6 +787,8 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           health: selectedTask.task.sessionId ? healthMap[selectedTask.task.sessionId] || null : null,
           tab,
           onTab: setTab,
+          splitLive,
+          onToggleSplitLive: toggleSplitLive,
           ctas: cta,
           disabledActions: busy ? { merge: t.working, checkout: t.working, back: t.working, cleanup: t.working, open: t.working, create: t.working, start: t.working, retry: t.working, continue: t.working } : actionGate.disabled,
           actionReasons: actionGate.reasons,
@@ -682,12 +796,15 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           criteriaBusy: !!busy,
           onToggleCriterion: actions.runCriterion,
           onSaveMeta: actions.runSaveMeta,
+          onTimer: actions.runTimer,
           metaBusy: !!busy,
           projectSetupCommand: projectOfTask.project.setupCommand,
           projectVerifyCommand: projectOfTask.project.verifyCommand,
           onRunSetup: actions.runSetup,
           onRunVerify: actions.runVerify,
           commandBusy: busy,
+          dependencyItems,
+          dependencyOptions,
           onCopyReport: actions.runCopyReport,
           onDownloadReport: actions.runDownloadReport,
           // Any in-flight action freezes the snapshot the report would read.
@@ -717,8 +834,6 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           partial: partialNotice && selectedTask && partialNotice.taskId === selectedTask.task.id ? partialNotice : null,
           onDismissPartial: () => setPartialNotice(null),
           onBackToList: () => setSelectedTaskId(''),
-          onOpenShortcuts: () => setShortcutsOpen(true),
-          online: !err,
         })
         : selectedProject
           ? h('div', { className: 'dshwd-management' },
@@ -846,40 +961,6 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
 
     stashView ? h(StashDiffModal, { t, stashView, onClose: () => setStashView(null) }) : null,
 
-    shortcutsOpen
-      ? h('div', {
-        className: 'dshwd-modal-backdrop',
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-label': 'Keyboard Shortcuts',
-        onClick: (e: any) => { if (e.target === e.currentTarget) setShortcutsOpen(false) },
-      },
-      h('div', { className: 'dshwd-modal dshwd-modal-sm' },
-        h('div', { className: 'dshwd-modal-head' },
-          h('div', { className: 'dshwd-modal-title-group' },
-            h('span', { className: 'dshwd-modal-title' }, 'Keyboard Shortcuts')),
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-modal-close', 'aria-label': t.close, onClick: () => setShortcutsOpen(false) }, '×')),
-        h('div', { className: 'dshwd-modal-body' },
-          h('div', { className: 'dshwd-kbd-grid' },
-            [
-              { label: t.boardSearch, keys: ['/'] },
-              { label: t.publish, keys: ['N'] },
-              { label: t.boardSelectTask, keys: ['J', 'K'] },
-              { label: t.boardOverviewTab, keys: ['1'] },
-              { label: t.liveSession, keys: ['2'] },
-              { label: t.codeChanges, keys: ['3'] },
-              { label: t.boardCollapseLeft, keys: ['['] },
-              { label: t.boardCollapseRight, keys: [']'] },
-            ].map((row, i) => h('div', { key: i, className: 'dshwd-kbd-row' },
-              h('span', null, row.label),
-              h('span', { className: 'dshwd-kbd-keys' },
-                row.keys.map((k) => h('kbd', { key: k, className: 'dshwd-kbd-cap dshwd-mono' }, k))))))),
-        h('div', { className: 'dshwd-modal-foot' },
-          h('span', { className: 'dshwd-modal-foot-meta dshwd-mono' }, 'ESC to close'),
-          h('div', { className: 'dshwd-modal-foot-actions' },
-            h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-cta', onClick: () => setShortcutsOpen(false) }, t.close)))))
-      : null,
-
     confirm ? h(ConfirmDialog, {
       t,
       title: confirm.title,
@@ -910,6 +991,40 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           .finally(() => setBusy(''))
       },
     }) : null,
+
+    paletteOpen
+      ? h(CommandPalette, {
+        t,
+        views: shownViews,
+        viewMode,
+        theme,
+        showArchived,
+        runningOf,
+        onClose: () => setPaletteOpen(false),
+        onSelectTask: selectTask,
+        onSelectProject: (pid: string) => {
+          setViewMode('focus')
+          selectProject(pid)
+        },
+        onPublish: () => openPublish(selectedProjectId || undefined),
+        onAddProject: () => setAddOpen(true),
+        onViewMode: setViewMode,
+        onToggleTheme: toggleTheme,
+        onToggleArchived: toggleArchived,
+      })
+      : null,
+
+    h('footer', { className: 'dshwd-sbar dshwd-mono', 'aria-label': isZh ? '快捷键提示栏' : 'Keyboard shortcuts' },
+      h('div', { className: 'dshwd-sbar-hints' },
+        h('span', null, isZh ? '[1/2/3] 拓扑/聚焦/矩阵' : '[1/2/3] Topology/Focus/Matrix'),
+        h('span', null, isZh ? '[⌘K] 命令面板' : '[⌘K] Palette'),
+        viewMode === 'focus' ? h('span', null, isZh ? '[L] 双屏实时流' : '[L] Split Live') : null,
+        viewMode === 'matrix' ? h('span', null, isZh ? '[J/K] 导航 · [Enter] 打开 · [P] 置顶' : '[J/K] Nav · [Enter] Open · [P] Pin') : null,
+        h('span', null, isZh ? '[N] 发布任务' : '[N] Publish'),
+        viewMode === 'focus' ? h('span', null, isZh ? '[ / ] 侧栏开关' : '[ / ] Sidebars') : null,
+      ),
+      h('span', null, viewMode === 'topology' ? 'LENS · TOPOLOGY' : viewMode === 'matrix' ? 'LENS · MATRIX' : splitLive ? 'COCKPIT · SPLIT LIVE' : 'COCKPIT · SINGLE'),
+    ),
 
     toast ? h('div', { className: 'dshwd-toast dshwd-show' + (toast.error ? ' dshwd-error' : ''), role: toast.error ? 'alert' : 'status' }, toast.message) : null)
 }

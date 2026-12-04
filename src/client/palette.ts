@@ -1,217 +1,203 @@
 /* --------------------------------------------------------------------------
- * Palette — the single source of truth for every colour in the workbench.
+ * Palette — Editorial Monolith (Geist × Raycast Pro × Nothing OS)
  *
- * Design language: "Instrument panel" (mirrors docs/ui-prototype.html).
- *   Dark  — near-black paper (#0b0b0c) with a darker shell for rail/terminal;
- *           a single copper accent marks liveness and primary action; the
- *           primary button inverts to ink so it reads as a stamp, not a chip.
- *   Light — warm paper (#f8f5ef) with a slightly darker shell; the same copper
- *           accent, darkened for contrast. Colour is reserved for Git state,
- *           agent vitals and the accent — never for chrome.
+ * Dark  — Pure Pitch Black (#000000) with razor-sharp 1px hairlines and
+ *         Electric Acid Lime (#C6FF00) as the singular live/focus/CTA signal.
+ * Light — Stark Gallery White (#FFFFFF) with crisp slate surfaces and
+ *         monochrome carbon ink (#09090B).
  *
- * Rules of the system:
- *   · Every hairline is rgba over paper, never a solid grey — it disappears
- *     into the background instead of drawing boxes.
- *   · --dshw-text-3 is metadata ink; it must stay >= 4.5:1 on bg (AA, 11–12px).
- *   · Shadows are for overlays only; inline chrome uses rules.
- *
- * To re-skin the plugin, edit only this object. Every rule below consumes
- * --dshw-* variables generated from these tokens; no colour literals should
- * appear in any other part of the stylesheet.
- *
- * Two shapes are generated from this object, and both are derived — never
- * hand-written:
- *   · paletteVars(p)      → --dshw-* (legacy .dshw-scope surfaces)
- *   · workbenchVars(theme)→ --bg-* / --text-* / --line-* / --accent* / --ok /
- *                           --warn / --err / --cta* / --toast-err* / --code-bg /
- *                           --diff-* (workbench shell)
- * A token that exists only on the workbench shell (its modal well, its code
- * well, its hairline highlight) is named `board*` here so the shell never keeps
- * a private hex literal.
+ * Single source of truth for colour:
+ *   · paletteVars(p)       → --dshw-* (legacy .dshw-scope surfaces)
+ *   · workbenchVars(theme) → --bg-* / --text-* / --line-* / --accent* / --ok /
+ *                            --warn / --err / --cta* / --toast-err* / --code-bg /
+ *                            --diff-* (workbench shell)
+ * Every metadata ink (`text3`, `termGutter`, `termMuted`), soft-tint chip pair,
+ * diff line, and error toast pair is calibrated to clear WCAG AA (>= 4.5:1 text
+ * / >= 3:1 non-text).
  * ------------------------------------------------------------------------ */
 
 export const PALETTE = {
   light: {
-    bg: '#f8f5ef', // --bg-canvas  (paper)
-    surface: '#f8f5ef', // --bg-stage   (same paper: no cards, only rules)
-    surface2: '#f3efe6', // panels / code wells
-    surface3: '#ebe6dc', // sunken wells
-    treeBg: '#f1ede4', // --bg-rail (shell)
-    elevated: '#fffdf8', // raised chips / active rows / inputs
-    hover: 'rgba(23,21,15,.045)', // --bg-hover
-    active: 'rgba(23,21,15,.08)', // --bg-active
-    modalBg: '#fffdf8', // --bg-modal (same paper as an elevated row)
+    bg: '#ffffff',
+    surface: '#ffffff',
+    surface2: '#f4f4f6',
+    surface3: '#e4e4e8',
+    treeBg: '#f6f6f7',
+    elevated: '#ffffff',
+    hover: 'rgba(9,9,11,.045)',
+    active: 'rgba(9,9,11,.08)',
+    modalBg: '#ffffff',
 
-    border: 'rgba(23,21,15,.14)', // --line
-    borderSoft: 'rgba(23,21,15,.07)', // --line-soft
-    borderStrong: 'rgba(23,21,15,.26)', // --line-strong
-    specular: 'inset 0 1px 0 rgba(255,255,255,.7)', // --specular
-    boardSpecular: 'inset 0 1px 0 rgba(255,255,255,.9)', // --specular inside the workbench shell
+    border: 'rgba(9,9,11,.12)',
+    borderSoft: 'rgba(9,9,11,.06)',
+    borderStrong: 'rgba(9,9,11,.26)',
+    specular: 'inset 0 1px 0 rgba(255,255,255,.95)',
+    boardSpecular: 'inset 0 1px 0 rgba(255,255,255,.95)',
 
-    text: '#17150f', // --text-1
-    text2: '#4d4a42', // --text-2
-    text3: '#6b6659', // --text-3  (4.60:1 on surface-3, 4.90:1 on tree-bg — AA for 11–12px)
+    text: '#09090b',
+    text2: '#3f3f46',
+    text3: '#52525b',
 
-    brand: '#945215', // --accent (copper; darkened from #9a5619 for AA on accent-soft chips over the rail)
-    brandStrong: '#7a4314',
-    brandSolid: '#17150f', // --cta-bg (ink stamp)
-    brandSolidHover: '#2b2820', // --cta-hover
-    brandSoft: 'rgba(154,86,25,.10)', // --accent-soft
-    brandBorder: 'rgba(154,86,25,.30)', // --accent-line
-    onBrand: '#f8f5ef', // --cta-text
+    brand: '#09090b',
+    brandStrong: '#000000',
+    brandSolid: '#09090b',
+    brandSolidHover: '#27272a',
+    brandSoft: 'rgba(9,9,11,.08)',
+    brandBorder: 'rgba(9,9,11,.30)',
+    onBrand: '#ffffff',
 
-    success: '#336b3d', // --ok: darkened from #3f7a4a so chip and diff ink clear AA on soft tints
-    successSoft: 'rgba(63,122,74,.10)',
-    successBorder: 'rgba(63,122,74,.28)',
+    success: '#046c4e',
+    successSoft: 'rgba(4,108,78,.09)',
+    successBorder: 'rgba(4,108,78,.30)',
 
-    warn: '#86570f', // --warn: darkened from #8a5a12 for AA on warn-soft chips over the rail
-    warnSoft: 'rgba(138,90,18,.10)',
-    warnBorder: 'rgba(138,90,18,.28)',
+    warn: '#9a4607',
+    warnSoft: 'rgba(154,70,7,.10)',
+    warnBorder: 'rgba(154,70,7,.32)',
 
-    danger: '#a83a34', // --err
-    dangerSoft: 'rgba(168,58,52,.08)',
-    dangerBorder: 'rgba(168,58,52,.26)',
+    danger: '#b91c1c',
+    dangerSoft: 'rgba(185,28,28,.09)',
+    dangerBorder: 'rgba(185,28,28,.30)',
 
-    purple: '#6b4a7a',
-    purpleSoft: 'rgba(107,74,122,.09)',
-    purpleBorder: 'rgba(107,74,122,.26)',
+    purple: '#6d28d9',
+    purpleSoft: 'rgba(109,40,217,.09)',
+    purpleBorder: 'rgba(109,40,217,.28)',
 
-    folderBlueBg: '#e8edf3',
-    folderBlueFg: '#3d5a80',
-    folderPurpleBg: '#efe9f4',
-    folderPurpleFg: '#6b4a7a',
-    folderGreenBg: '#e6efe7',
-    folderGreenFg: '#3f7a4a',
-    folderOrangeBg: '#f7eedd',
-    folderOrangeFg: '#8a5a12',
+    folderBlueBg: '#f4f4f6',
+    folderBlueFg: '#18181b',
+    folderPurpleBg: '#f5f3ff',
+    folderPurpleFg: '#6d28d9',
+    folderGreenBg: '#ecfdf5',
+    folderGreenFg: '#046c4e',
+    folderOrangeBg: '#fffbeb',
+    folderOrangeFg: '#9a4607',
 
-    shadow: '0 1px 0 rgba(23,21,15,.04)',
-    shadowLg: '0 20px 48px rgba(23,21,15,.14), 0 0 0 1px rgba(23,21,15,.10)',
-    modalShadow: '0 20px 48px rgba(23,21,15,.14), 0 0 0 1px rgba(23,21,15,.10)',
-    brandShadow: '0 1px 0 rgba(23,21,15,.18)',
-    focusRing: '0 0 0 3px rgba(154,86,25,.25)',
+    shadow: '0 1px 2px rgba(9,9,11,.05)',
+    shadowLg: '0 24px 60px rgba(9,9,11,.14), 0 0 0 1px rgba(9,9,11,.12)',
+    modalShadow: '0 24px 60px rgba(9,9,11,.16), 0 0 0 1px rgba(9,9,11,.14)',
+    boardModalShadow: '0 24px 60px rgba(9,9,11,.16), 0 0 0 1px rgba(9,9,11,.14)',
+    brandShadow: 'none',
+    focusRing: '0 0 0 2px rgba(9,9,11,.28)',
 
-    overlay: 'rgba(23,21,15,.32)',
-    backdrop: 'rgba(23,21,15,.32)',
-    boardModalShadow: '0 24px 60px rgba(20,20,19,.16), 0 0 0 1px rgba(20,20,19,.09)',
-    toastBg: '#17150f',
-    toastFg: '#f8f5ef',
-    toastErrorBg: '#fbe9e7',
-    toastErrorText: '#7a1f1a',
-    toastErrorBorder: '#a8625d',
+    overlay: 'rgba(9,9,11,.42)',
+    backdrop: 'rgba(9,9,11,.42)',
+    toastBg: '#09090b',
+    toastFg: '#ffffff',
+    toastErrorBg: '#fef2f2',
+    toastErrorText: '#991b1b',
+    toastErrorBorder: '#b91c1c',
 
-    codeBg: '#f3efe6',
-    boardCodeBg: '#f6f5f0', // --code-bg: the workbench diff / block well
-    diffAddBg: 'rgba(63,122,74,.10)',
-    diffDelBg: 'rgba(168,58,52,.09)',
+    codeBg: '#f6f6f7',
+    boardCodeBg: '#f6f6f7',
+    diffAddBg: 'rgba(4,108,78,.10)',
+    diffDelBg: 'rgba(185,28,28,.09)',
 
-    termBg: '#141310',
-    termBorder: '#26231d',
-    termText: '#e8e6e1',
-    termMuted: '#9a958a',
-    termBar: '#9a958a',
-    termGutter: '#8b877f',
-    termUser: '#d8c39a',
-    termTool: '#9dc2a2',
-    termWarn: '#d9a93f',
-    termError: '#e0776f',
+    termBg: '#09090b',
+    termBorder: '#27272a',
+    termText: '#fafafa',
+    termMuted: '#a1a1aa',
+    termBar: '#a1a1aa',
+    termGutter: '#a1a1aa',
+    termUser: '#c6ff00',
+    termTool: '#38e59b',
+    termWarn: '#ffbe2e',
+    termError: '#ff5c77',
 
-    meterFrom: '#9a5619',
-    meterTo: '#3f7a4a',
+    meterFrom: '#09090b',
+    meterTo: '#046c4e',
 
     selectArrow:
-      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%236b6659\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
+      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2352525b\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
   },
   dark: {
-    bg: '#0b0b0c', // paper
-    surface: '#0b0b0c',
-    surface2: '#121214',
-    surface3: '#17171a',
-    treeBg: '#070708', // shell: rail + terminal
-    elevated: '#131315',
-    hover: 'rgba(242,240,236,.05)',
-    active: 'rgba(242,240,236,.085)',
-    modalBg: '#0f0f11', // --bg-modal (a step above elevated, below the gutter)
+    bg: '#000000',
+    surface: '#0b0b0d',
+    surface2: '#111114',
+    surface3: '#18181c',
+    treeBg: '#060607',
+    elevated: '#141418',
+    hover: 'rgba(255,255,255,.05)',
+    active: 'rgba(198,255,0,.11)',
+    modalBg: '#0d0d10',
 
-    border: 'rgba(242,240,236,.11)',
-    borderSoft: 'rgba(242,240,236,.06)',
-    borderStrong: 'rgba(242,240,236,.20)',
-    specular: 'inset 0 1px 0 rgba(242,240,236,.045)',
-    boardSpecular: 'inset 0 1px 0 rgba(242,240,236,.045)', // --specular inside the workbench shell
+    border: 'rgba(255,255,255,.11)',
+    borderSoft: 'rgba(255,255,255,.06)',
+    borderStrong: 'rgba(255,255,255,.24)',
+    specular: 'inset 0 1px 0 rgba(255,255,255,.07)',
+    boardSpecular: 'inset 0 1px 0 rgba(255,255,255,.07)',
 
-    text: '#f2f0ec',
-    text2: '#a9a59d',
-    text3: '#8b877f', // 5.00:1 on surface-3, 5.19:1 on elevated — metadata AA
+    text: '#fafafa',
+    text2: '#b4b4be',
+    text3: '#91919d',
 
-    brand: '#e0a256', // copper
-    brandStrong: '#eab877',
-    brandSolid: '#f2f0ec',
-    brandSolidHover: '#ffffff',
-    brandSoft: 'rgba(224,162,86,.12)',
-    brandBorder: 'rgba(224,162,86,.30)',
-    onBrand: '#0b0b0c',
+    brand: '#c6ff00',
+    brandStrong: '#d8ff4d',
+    brandSolid: '#c6ff00',
+    brandSolidHover: '#d8ff4d',
+    brandSoft: 'rgba(198,255,0,.12)',
+    brandBorder: 'rgba(198,255,0,.42)',
+    onBrand: '#000000',
 
-    success: '#8fbf94',
-    successSoft: 'rgba(143,191,148,.12)',
-    successBorder: 'rgba(143,191,148,.28)',
+    success: '#38e59b',
+    successSoft: 'rgba(56,229,155,.11)',
+    successBorder: 'rgba(56,229,155,.32)',
 
-    warn: '#d9a93f',
-    warnSoft: 'rgba(217,169,63,.12)',
-    warnBorder: 'rgba(217,169,63,.28)',
+    warn: '#ffbe2e',
+    warnSoft: 'rgba(255,190,46,.12)',
+    warnBorder: 'rgba(255,190,46,.34)',
 
-    danger: '#e0776f',
-    dangerSoft: 'rgba(224,119,111,.12)',
-    dangerBorder: 'rgba(224,119,111,.28)',
+    danger: '#ff6b81',
+    dangerSoft: 'rgba(255,107,129,.12)',
+    dangerBorder: 'rgba(255,107,129,.36)',
 
-    purple: '#bfa8d0',
-    purpleSoft: 'rgba(191,168,208,.12)',
-    purpleBorder: 'rgba(191,168,208,.28)',
+    purple: '#c084fc',
+    purpleSoft: 'rgba(192,132,252,.12)',
+    purpleBorder: 'rgba(192,132,252,.30)',
 
-    folderBlueBg: '#1a1e26',
-    folderBlueFg: '#9fb3d1',
-    folderPurpleBg: '#221c2a',
-    folderPurpleFg: '#bfa8d0',
-    folderGreenBg: '#182420',
-    folderGreenFg: '#9dc2a2',
-    folderOrangeBg: '#2a2418',
-    folderOrangeFg: '#dfb277',
+    folderBlueBg: '#121216',
+    folderBlueFg: '#fafafa',
+    folderPurpleBg: '#1d1229',
+    folderPurpleFg: '#d8b4fe',
+    folderGreenBg: '#06261a',
+    folderGreenFg: '#38e59b',
+    folderOrangeBg: '#2b1e05',
+    folderOrangeFg: '#ffbe2e',
 
-    shadow: '0 1px 0 rgba(0,0,0,.5)',
-    shadowLg: '0 24px 64px rgba(0,0,0,.62), 0 0 0 1px rgba(242,240,236,.09)',
-    modalShadow: '0 24px 64px rgba(0,0,0,.62), 0 0 0 1px rgba(242,240,236,.09)',
-    brandShadow: '0 1px 0 rgba(0,0,0,.4)',
-    focusRing: '0 0 0 3px rgba(224,162,86,.28)',
+    shadow: '0 1px 2px rgba(0,0,0,.6)',
+    shadowLg: '0 28px 72px rgba(0,0,0,.88), 0 0 0 1px rgba(255,255,255,.14)',
+    modalShadow: '0 28px 72px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.16)',
+    boardModalShadow: '0 28px 72px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.16)',
+    brandShadow: 'none',
+    focusRing: '0 0 0 2px rgba(198,255,0,.38)',
 
-    overlay: 'rgba(4,4,5,.74)',
-    backdrop: 'rgba(4,4,5,.74)',
-    boardModalShadow: '0 24px 64px rgba(0,0,0,.62), 0 0 0 1px rgba(242,240,236,.09)',
-    toastBg: '#f2f0ec',
-    toastFg: '#0b0b0c',
-    toastErrorBg: '#2a1413',
-    toastErrorText: '#ffd9d5',
-    toastErrorBorder: '#a8544e',
+    overlay: 'rgba(0,0,0,.76)',
+    backdrop: 'rgba(0,0,0,.76)',
+    toastBg: '#c6ff00',
+    toastFg: '#000000',
+    toastErrorBg: '#2a0b12',
+    toastErrorText: '#ffbac5',
+    toastErrorBorder: '#ff6b81',
 
-    codeBg: '#070708',
-    boardCodeBg: '#070708', // --code-bg: the workbench diff / block well
-    diffAddBg: 'rgba(143,191,148,.12)',
-    diffDelBg: 'rgba(224,119,111,.12)',
+    codeBg: '#040405',
+    boardCodeBg: '#040405',
+    diffAddBg: 'rgba(56,229,155,.11)',
+    diffDelBg: 'rgba(255,107,129,.12)',
 
-    termBg: '#070708',
-    termBorder: '#1c1c1e',
-    termText: '#e8e6e1',
-    termMuted: '#8b877f',
-    termBar: '#8b877f',
-    termGutter: '#8b877f',
-    termUser: '#d8c39a',
-    termTool: '#9dc2a2',
-    termWarn: '#d9a93f',
-    termError: '#e0776f',
+    termBg: '#040405',
+    termBorder: '#1e1e24',
+    termText: '#fafafa',
+    termMuted: '#91919d',
+    termBar: '#91919d',
+    termGutter: '#91919d',
+    termUser: '#c6ff00',
+    termTool: '#38e59b',
+    termWarn: '#ffbe2e',
+    termError: '#ff6b81',
 
-    meterFrom: '#e0a256',
-    meterTo: '#8fbf94',
+    meterFrom: '#c6ff00',
+    meterTo: '#38e59b',
 
     selectArrow:
-      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%238b877f\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
+      'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%2391919d\' stroke-width=\'2\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3E%3Cpath d=\'m6 9 6 6 6-6\'/%3E%3C/svg%3E")',
   },
 }
 

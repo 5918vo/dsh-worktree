@@ -8,7 +8,7 @@ import { basename, dirname, join } from 'node:path'
 import { normalizeCriteria } from '../criteria.js'
 import * as gitx from '../gitx.js'
 import { Project, ProjectView, TaskView, WorktreeTask } from '../models.js'
-import { compareTaskOrder, normalizePriority, normalizeTags, validateTags } from '../task-meta.js'
+import { compareTaskOrder, normalizePriority, normalizeTags, parseDueAt, parseEstimate, validateTags } from '../task-meta.js'
 import { assertTaskBranchName, buildFirstPrompt, id8, normalizeModelSelection } from './prompt.js'
 import {
   absPath,
@@ -24,9 +24,8 @@ import {
 } from './types.js'
 import { isExternalWorktreeDir, worktreeProjectSegment } from '../worktree-layout.js'
 import { copyProjectFiles, normalizeCopyFiles, runShellCommand } from './setup.js'
+import { computeSnapshot, RepoSnapshotCache } from './snapshot.js'
 import { cleanupTask } from './lifecycle.js'
-import { computeSnapshot, createRepoSnapshotCache } from './snapshot.js'
-import { repoKey } from './types.js'
 
 /** One-line reason for a failed filesystem/git call, for user-facing errors. */
 function describeError(error: unknown): string {
@@ -50,6 +49,13 @@ export async function addProject(ctx: RuntimeContext, input: AddProjectInput): P
   if (existing) return existing
   const { current, default: defaultBranch } = await gitx.listBranches(ctx.gitPath, repoPath)
   const base = (input.baseBranch || current || defaultBranch || '').trim()
+  const copyFiles = normalizeCopyFiles(input.copyFiles)
+  const setupCommand = typeof input.setupCommand === 'string' ? input.setupCommand.trim() : ''
+  const verifyCommand = typeof input.verifyCommand === 'string' ? input.verifyCommand.trim() : ''
+  const gate = input.mergeGate
+  if (gate !== undefined && gate !== 'off' && gate !== 'criteria' && gate !== 'verify' && gate !== 'both') {
+    throw new TaskError('合并门禁取值无效', 400)
+  }
   const project: Project = {
     id: randomUUID(),
     name: (input.name || basename(repoPath) || 'project').trim(),
@@ -57,6 +63,10 @@ export async function addProject(ctx: RuntimeContext, input: AddProjectInput): P
     baseBranch: base,
     ...(input.dirName?.trim() ? { dirName: input.dirName.trim() } : {}),
     ...(input.branchPrefix?.trim() ? { branchPrefix: input.branchPrefix.trim() } : {}),
+    ...(copyFiles.length ? { copyFiles } : {}),
+    ...(setupCommand ? { setupCommand } : {}),
+    ...(verifyCommand ? { verifyCommand } : {}),
+    ...(gate && gate !== 'off' ? { mergeGate: gate } : {}),
     createdAt: Date.now(),
   }
   ctx.store.putProject(project)
@@ -88,26 +98,17 @@ export async function updateProject(
   }
   if (typeof patch.dirName === 'string') project.dirName = patch.dirName.trim() || undefined
   if (typeof patch.branchPrefix === 'string') project.branchPrefix = patch.branchPrefix.trim() || undefined
+  if (patch.copyFiles !== undefined) {
+    const normalized = normalizeCopyFiles(patch.copyFiles)
+    project.copyFiles = normalized.length ? normalized : undefined
+  }
+  if (typeof patch.setupCommand === 'string') project.setupCommand = patch.setupCommand.trim() || undefined
+  if (typeof patch.verifyCommand === 'string') project.verifyCommand = patch.verifyCommand.trim() || undefined
   if (patch.mergeGate !== undefined) {
     if (patch.mergeGate !== 'off' && patch.mergeGate !== 'criteria' && patch.mergeGate !== 'verify' && patch.mergeGate !== 'both') {
       throw new TaskError('合并门禁取值无效', 400)
     }
     project.mergeGate = patch.mergeGate
-  }
-  if (patch.copyFiles !== undefined) {
-    const files = normalizeCopyFiles(patch.copyFiles)
-    if (files.length) project.copyFiles = files
-    else delete project.copyFiles
-  }
-  if (typeof patch.setupCommand === 'string') {
-    const cmd = patch.setupCommand.trim()
-    if (cmd) project.setupCommand = cmd
-    else delete project.setupCommand
-  }
-  if (typeof patch.verifyCommand === 'string') {
-    const cmd = patch.verifyCommand.trim()
-    if (cmd) project.verifyCommand = cmd
-    else delete project.verifyCommand
   }
   ctx.store.putProject(project)
   return project
@@ -217,8 +218,8 @@ async function ensureProject(ctx: RuntimeContext, input: PublishInput): Promise<
 
 export async function taskViews(ctx: RuntimeContext, opts: { includeArchived?: boolean } = {}): Promise<TaskView[]> {
   const tasks = ctx.store.listTasks().filter((t) => opts.includeArchived || !t.archivedAt)
-  const repoCache = createRepoSnapshotCache()
-  return Promise.all(tasks.map(async (task) => ({ task, snapshot: await computeSnapshot(ctx, task, repoCache) })))
+  const cache: RepoSnapshotCache = new Map()
+  return Promise.all(tasks.map(async (task) => ({ task, snapshot: await computeSnapshot(ctx, task, cache) })))
 }
 
 /**
@@ -339,6 +340,10 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
   if (input.priority !== undefined && priority === undefined) {
     throw new TaskError('优先级只能是 low、normal 或 high')
   }
+  const due = input.dueAt === undefined ? null : parseDueAt(input.dueAt)
+  if (due && !due.ok) throw new TaskError('截止日期无效')
+  const estimate = input.estimate === undefined ? null : parseEstimate(input.estimate)
+  if (estimate && !estimate.ok) throw new TaskError('规模估算只能是 1、2、3、5 或 8 点')
 
   const project = await ensureProject(ctx, input)
   const repoPath = project.repoPath
@@ -401,16 +406,6 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
   // Only an in-repo worktree can show up as untracked in the main repo.
   if (!external) await gitx.ensureExclude(ctx.gitPath, repoPath, eff.dirName)
 
-  // Worktree initialization: copy whitelisted local files (e.g. .env) and run
-  // the optional project setup command. Setup failures are recorded on the task
-  // rather than aborting publish, so the user can inspect logs and retry.
-  const copyOutcome = project.copyFiles?.length
-    ? await copyProjectFiles(repoPath, worktreePath, project.copyFiles)
-    : { copied: [], skipped: [] }
-  const setupResult = project.setupCommand
-    ? await runShellCommand(worktreePath, project.setupCommand)
-    : undefined
-
   const now = Date.now()
   const task: WorktreeTask = {
     id,
@@ -423,8 +418,8 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
     worktreePath,
     ...(tags.length ? { tags } : {}),
     ...(priority && priority !== 'normal' ? { priority } : {}),
-    ...(copyOutcome.copied.length ? { copiedFiles: copyOutcome.copied } : {}),
-    ...(setupResult ? { setupResult } : {}),
+    ...(due && due.ok && due.value !== null ? { dueAt: due.value } : {}),
+    ...(estimate && estimate.ok && estimate.value !== null ? { estimate: estimate.value } : {}),
     sessionId: null,
     firstPrompt: '',
     startOnBind: input.start !== false && input.autoBind !== false,
@@ -437,20 +432,33 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
   task.firstPrompt = buildFirstPrompt(task, parentInfo)
   ctx.store.putTask(task)
   ctx.store.addRecent(repoPath)
+  // Best-effort worktree initialization (copyFiles + setupCommand); failures are
+  // recorded on the task so publish still succeeds and the user can inspect/retry.
+  if ((project.copyFiles && project.copyFiles.length) || project.setupCommand?.trim()) {
+    const copied = project.copyFiles?.length
+      ? (await copyProjectFiles(project.repoPath, task.worktreePath, project.copyFiles)).copied
+      : []
+    if (copied.length) task.copiedFiles = copied
+    if (project.setupCommand?.trim()) {
+      task.setupResult = await runShellCommand(project.setupCommand.trim(), task.worktreePath)
+    }
+    ctx.store.putTask(task)
+  }
   return task
+}
+
+async function canonicalPathKey(p: string): Promise<string> {
+  const real = await fs.realpath(p).catch(() => absPath(p))
+  return real.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 }
 
 export interface OrphanWorktree {
   path: string
   branch: string | null
+  head: string | null
   exists: boolean
 }
 
-/**
- * Clean up all merged (and not yet cleaned) tasks of a project. Tasks that are
- * currently running, reviewing, or holding pending stashes are skipped with
- * their reason rather than aborting the whole batch.
- */
 export async function cleanupMergedTasks(
   ctx: RuntimeContext,
   projectId: string,
@@ -458,10 +466,10 @@ export async function cleanupMergedTasks(
 ): Promise<{ cleaned: string[]; skipped: Array<{ id: string; title: string; reason: string }> }> {
   const project = ctx.store.getProject(projectId)
   if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
-  const candidates = ctx.store.listTasksOfProject(projectId).filter((t) => !!t.mergedAt && !t.cleanedAt)
+  const tasks = ctx.store.listTasksOfProject(projectId).filter((t) => !!t.mergedAt && !t.cleanedAt)
   const cleaned: string[] = []
   const skipped: Array<{ id: string; title: string; reason: string }> = []
-  for (const t of candidates) {
+  for (const t of tasks) {
     try {
       await cleanupTask(ctx, t.id, { force: false, deleteBranch: !!opts.deleteBranch })
       cleaned.push(t.id)
@@ -472,63 +480,52 @@ export async function cleanupMergedTasks(
   return { cleaned, skipped }
 }
 
-/** Canonical key for comparing worktree paths on Windows (handles 8.3 short paths & slashes). */
-async function canonicalPathKey(p: string): Promise<string> {
-  try {
-    return repoKey(await fs.realpath(p))
-  } catch {
-    return repoKey(p)
-  }
-}
-
-/**
- * List git worktrees registered in the repository that do not belong to the
- * main checkout or any task in the ledger.
- */
 export async function scanOrphanWorktrees(ctx: RuntimeContext, projectId: string): Promise<OrphanWorktree[]> {
   const project = ctx.store.getProject(projectId)
   if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
-  const mainKey = await canonicalPathKey(project.repoPath)
-  const knownKeys = new Set(await Promise.all(ctx.store.listTasks().map((t) => canonicalPathKey(t.worktreePath))))
   const entries = await gitx.worktreeList(ctx.gitPath, project.repoPath)
+  const mainKey = await canonicalPathKey(project.repoPath)
+  const trackedKeys = new Set<string>()
+  for (const t of ctx.store.listTasksOfProject(projectId)) {
+    if (!t.cleanedAt && t.worktreePath) trackedKeys.add(await canonicalPathKey(t.worktreePath))
+  }
   const orphans: OrphanWorktree[] = []
   for (let i = 0; i < entries.length; i += 1) {
-    const entry = entries[i]!
-    const key = await canonicalPathKey(entry.path)
-    // Entry 0 of `git worktree list` is always the main working tree.
-    if (i === 0 || key === mainKey || knownKeys.has(key)) continue
-    const exists = await fs.stat(entry.path).then((s) => s.isDirectory()).catch(() => false)
-    orphans.push({ path: entry.path, branch: entry.branch || null, exists })
+    const e = entries[i]!
+    if (i === 0) continue
+    const key = await canonicalPathKey(e.path)
+    if (key === mainKey || trackedKeys.has(key)) continue
+    const exists = await pathExists(e.path)
+    orphans.push({ path: e.path, branch: e.branch || null, head: e.head || null, exists })
   }
   return orphans
 }
 
-/** Prune stale git worktree metadata and remove orphan worktree directories. */
 export async function pruneOrphanWorktrees(
   ctx: RuntimeContext,
   projectId: string,
-  opts: { paths?: string[] } = {},
-): Promise<{ removed: string[]; pruned: true }> {
+): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }> }> {
   const project = ctx.store.getProject(projectId)
   if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
   return withRepoLock(ctx, project.repoPath, 'prune-orphans', async () => {
     const orphans = await scanOrphanWorktrees(ctx, projectId)
-    const wanted = Array.isArray(opts.paths) && opts.paths.length
-      ? new Set(opts.paths.map((p) => repoKey(p)))
-      : null
     const removed: string[] = []
-    for (const orphan of orphans) {
-      if (wanted && !wanted.has(repoKey(orphan.path))) continue
-      if (orphan.exists) {
-        try {
-          await gitx.worktreeRemove(ctx.gitPath, project.repoPath, orphan.path, true)
-        } catch {
-          await fs.rm(orphan.path, { recursive: true, force: true })
+    const failed: Array<{ path: string; reason: string }> = []
+    for (const o of orphans) {
+      try {
+        if (o.exists) {
+          try {
+            await gitx.worktreeRemove(ctx.gitPath, project.repoPath, o.path, true)
+          } catch {
+            await fs.rm(o.path, { recursive: true, force: true })
+          }
         }
+        removed.push(o.path)
+      } catch (error) {
+        failed.push({ path: o.path, reason: describeError(error) })
       }
-      removed.push(orphan.path)
     }
     await gitx.worktreePrune(ctx.gitPath, project.repoPath)
-    return { removed, pruned: true }
+    return { removed, failed }
   })
 }

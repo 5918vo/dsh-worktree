@@ -5,7 +5,7 @@
  */
 
 import { getJson, post, postLong } from '../context'
-import { openNativeSession, sendSessionPrompt, startTask, abortSessionTurn } from '../actions'
+import { abortSessionTurn, openNativeSession, sendSessionPrompt, startTask } from '../actions'
 import { SYNC_BUSY, mergeDialogSections, syncPromptText } from '../review-surfaces'
 import type { BoardAction } from '../model'
 import { cleanupPrimaryLabel, criteria, criteriaProgress, mergeGateMissing, switchConfirmText } from '../model'
@@ -216,8 +216,6 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     const snap = selectedTask.snapshot
     const dirty = Number(snap.worktree && snap.worktree.dirtyCount) || 0
     const rawAhead = Number(snap.worktree && snap.worktree.ahead) || 0
-    // Squash-merged tasks still have ahead > 0 against base, but those commits
-    // are already merged and will not be discarded.
     const ahead = snap.merged && !snap.postMergeAhead ? 0 : (snap.merged ? Number(snap.postMergeAhead) || 0 : rawAhead)
     setConfirm({
       title: t.cleanup,
@@ -325,6 +323,24 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     setBusy('criteria')
     try {
       await post('task/criteria', { id: selectedTask.task.id, text, checked })
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
+  /**
+   * Start or stop the manual work timer. Only the action travels: the server
+   * owns the arithmetic, so a refresh is enough to show the new total, and a
+   * failure (closed task, unknown id) speaks through the shared toast.
+   */
+  async function runTimer(action: 'start' | 'stop') {
+    if (!selectedTask || busy) return
+    setBusy('timer')
+    try {
+      await post('task/timer', { id: selectedTask.task.id, action })
     } catch (e: any) {
       say(String((e && e.message) || t.failed), true)
     } finally {
@@ -502,9 +518,10 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     if (!selectedTask || busy) return
     setBusy('setup')
     try {
-      const res = await post('task/setup', { id: selectedTask.task.id })
-      const ok = !res?.view?.task?.setupResult || res.view.task.setupResult.status === 'ok'
-      say(ok ? t.taskSetupOk : t.taskSetupFailed, !ok)
+      const res: any = await postLong('task/setup', { id: selectedTask.task.id })
+      const setup = res?.view?.task?.setupResult
+      if (setup && setup.status === 'error') say(t.taskSetupFailed, true)
+      else say(t.taskSetupDone)
     } catch (e: any) {
       say(String((e && e.message) || t.failed), true)
     } finally {
@@ -517,9 +534,10 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     if (!selectedTask || busy) return
     setBusy('verify')
     try {
-      const res = await post('task/verify', { id: selectedTask.task.id })
-      const ok = res?.view?.task?.lastVerify?.status === 'ok'
-      say(ok ? t.taskVerifyPassed : t.taskVerifyFailed, !ok)
+      const res: any = await postLong('task/verify', { id: selectedTask.task.id })
+      const verify = res?.view?.task?.lastVerify
+      if (verify && verify.status === 'error') say(t.taskVerifyFailed, true)
+      else say(t.taskVerifyPassed)
     } catch (e: any) {
       say(String((e && e.message) || t.failed), true)
     } finally {
@@ -529,44 +547,11 @@ export function useBoardActions(args: UseBoardActionsArgs) {
   }
 
   async function runOpenWorktree(target: 'explorer' | 'terminal' | 'editor') {
-    if (!selectedTask) return
+    if (!selectedTask || busy) return
+    setBusy('open-' + target)
     try {
       await post('task/open', { id: selectedTask.task.id, target })
-    } catch (e: any) {
-      say(String((e && e.message) || t.failed), true)
-    }
-  }
-
-  async function runPush() {
-    if (!selectedTask || busy) return
-    setBusy('push')
-    try {
-      const res: any = await postLong('task/push', { id: selectedTask.task.id })
-      say(String(t.pushDone).replace('{branch}', String((res && res.branch) || selectedTask.task.branch)))
-    } catch (e: any) {
-      say(String((e && e.message) || t.failed), true)
-    } finally {
-      setBusy('')
-    }
-  }
-
-  async function runCreatePr() {
-    if (!selectedTask || busy) return
-    setBusy('pr')
-    try {
-      const body = reportMarkdown(selectedTask)
-      const res: any = await postLong('task/pr', {
-        id: selectedTask.task.id,
-        title: selectedTask.task.title,
-        body,
-      })
-      const url = res && res.url ? String(res.url) : ''
-      if (url) {
-        void copyText(url)
-        say(String(t.prCreated).replace('{url}', url))
-      } else {
-        say(t.prCreatedPlain)
-      }
+      say(t.openedInExternal)
     } catch (e: any) {
       say(String((e && e.message) || t.failed), true)
     } finally {
@@ -579,19 +564,58 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     setBusy('sync-git')
     try {
       const res: any = await postLong('task/sync', { id: selectedTask.task.id, mode })
-      if (res && res.ok) {
-        say(String(t.gitSyncDone).replace('{base}', selectedTask.task.baseBranch))
-        void refresh()
-        return
+      if (res && res.conflict) {
+        const files: string[] = Array.isArray(res.files) ? res.files : []
+        say(String(t.gitSyncConflict).replace('{files}', files.join(', ') || res.message || ''), true)
+        if (selectedTask.task.sessionId) runSyncBaseline(files)
+      } else {
+        say(t.gitSyncDone)
       }
-      const files = Array.isArray(res && res.files) ? res.files : []
-      if (res && res.conflict && selectedTask.task.sessionId) {
-        say(t.gitSyncConflictHandoff, true)
-        setBusy('')
-        runSyncBaseline(files)
-        return
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
+  async function runPush() {
+    if (!selectedTask || busy) return
+    setBusy('push')
+    try {
+      const res: any = await postLong('task/push', { id: selectedTask.task.id })
+      say(String(t.pushBranchDone).replace('{branch}', String(res?.branch || selectedTask.task.branch)))
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function runCreatePr() {
+    if (!selectedTask || busy) return
+    setBusy('pr')
+    try {
+      const body = buildAcceptanceReport({
+        projectName: projectOfTask ? projectOfTask.project.name : '',
+        task: selectedTask.task,
+        snapshot: selectedTask.snapshot,
+        diff,
+        statusLabel,
+        t,
+      })
+      const res: any = await postLong('task/pr', {
+        id: selectedTask.task.id,
+        title: selectedTask.task.title,
+        body,
+      })
+      const url = String(res?.url || '')
+      if (url) {
+        void copyText(url)
+        say(String(t.createPrDone).replace('{url}', url))
+      } else {
+        say(t.createPrDoneNoUrl)
       }
-      say(String((res && res.message) || t.failed), true)
     } catch (e: any) {
       say(String((e && e.message) || t.failed), true)
     } finally {
@@ -604,10 +628,9 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     setBusy('abort')
     try {
       await abortSessionTurn(remotes, String(selectedTask.task.sessionId))
-      say(t.abortTurnSent)
+      say(t.abortTurnDone)
     } catch (e: any) {
-      const msg = String((e && e.message) || '')
-      say(msg === 'abort unsupported' ? t.abortTurnUnsupported : msg || t.failed, true)
+      say(String((e && e.message) || t.abortTurnFailed), true)
     } finally {
       setBusy('')
       void refresh()
@@ -620,12 +643,13 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     runCopyReport,
     runDownloadReport,
     runSaveMeta,
+    runTimer,
     runSetup,
     runVerify,
     runOpenWorktree,
+    runGitSync,
     runPush,
     runCreatePr,
-    runGitSync,
     runAbortSession,
     runCleanup,
     runDeleteTask,

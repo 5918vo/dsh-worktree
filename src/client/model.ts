@@ -284,7 +284,7 @@ export function criteriaProgress(items: Array<{ checked: boolean }>): { checked:
  * post-merge follow-up commit is never blocked by stale criteria.
  */
 export function mergeGateMissing(project: any, task: WorktreeTask, status: TaskStatus): number {
-  if (!project || (project.mergeGate !== 'criteria' && project.mergeGate !== 'both')) return 0
+  if (!project || project.mergeGate !== 'criteria') return 0
   if (status === 'merged' || status === 'cleaned') return 0
   return criteriaProgress(criteria(task, status)).missing
 }

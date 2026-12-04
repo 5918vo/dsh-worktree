@@ -11,10 +11,10 @@ import { MergePreflight, MergePreview, Project, ProjectView, TaskDiff, TaskSnaps
 import { Store, TaskMetaPatch } from './store.js'
 import { taskDiff } from './runtime/diff.js'
 import { archiveTask, bindTask, cleanupTask, deleteTask, setCriterionChecked as setCriterionCheckedTask, unarchiveTask, unbindTaskBySession } from './runtime/lifecycle.js'
-import { createTaskPr, mergePreflight, mergePreview, mergeTask, pushTask, reconcilePendingOps, restoreAfterMerge, syncTaskBaseline } from './runtime/merge.js'
-import { addProject, cleanupMergedTasks, deleteProject, projectViews, pruneOrphanWorktrees, publishTask, scanOrphanWorktrees, taskViews, updateProject } from './runtime/projects.js'
+import { createTaskPullRequest, mergePreflight, mergePreview, mergeTask, pushTaskBranch, reconcilePendingOps, restoreAfterMerge, syncBaselineTask } from './runtime/merge.js'
+import { openTaskWorktree, type OpenTarget } from './runtime/open.js'
+import { addProject, cleanupMergedTasks, deleteProject, pruneOrphanWorktrees, projectViews, publishTask, scanOrphanWorktrees, taskViews, updateProject, type OrphanWorktree } from './runtime/projects.js'
 import { runTaskSetup, runTaskVerify } from './runtime/setup.js'
-import { isOpenTarget, openTaskWorktree, type OpenTarget } from './runtime/open.js'
 import { applyStash, backPreflight, backTask, checkoutPreflight, checkoutTask, dropStash, migrateLegacyStashes, stashDiff } from './runtime/review.js'
 import { computeSnapshot, statusOf } from './runtime/snapshot.js'
 import {
@@ -154,44 +154,31 @@ export class Runtime {
     return updateProject(this.ctx, id, patch)
   }
 
-  runSetup(id: string): Promise<WorktreeTask> {
-    return runTaskSetup(this.ctx, id)
-  }
-
-  runVerify(id: string): Promise<WorktreeTask> {
-    return runTaskVerify(this.ctx, id)
-  }
-
-  openWorktree(id: string, target: OpenTarget, editorCommand?: string): Promise<{ ok: true; target: OpenTarget; path: string }> {
-    if (!isOpenTarget(target)) throw new TaskError('target 只能是 explorer、terminal 或 editor', 400)
-    return openTaskWorktree(this.ctx, id, target, editorCommand)
-  }
-
   deleteProject(id: string, opts: { withTasks?: boolean; withWorktrees?: boolean }): Promise<{ deletedTasks: number; deletedWorktrees: number }> {
     return deleteProject(this.ctx, id, opts)
   }
 
-  cleanupMerged(projectId: string, opts: { deleteBranch?: boolean } = {}) {
-    return cleanupMergedTasks(this.ctx, projectId, opts)
+  cleanupMergedTasks(id: string, opts: { deleteBranch?: boolean } = {}): Promise<{ cleaned: string[]; skipped: Array<{ id: string; title: string; reason: string }> }> {
+    return cleanupMergedTasks(this.ctx, id, opts)
   }
 
-  scanOrphans(projectId: string) {
-    return scanOrphanWorktrees(this.ctx, projectId)
+  scanOrphanWorktrees(id: string): Promise<OrphanWorktree[]> {
+    return scanOrphanWorktrees(this.ctx, id)
   }
 
-  pruneOrphans(projectId: string, opts: { paths?: string[] } = {}) {
-    return pruneOrphanWorktrees(this.ctx, projectId, opts)
+  pruneOrphanWorktrees(id: string): Promise<{ removed: string[]; failed: Array<{ path: string; reason: string }> }> {
+    return pruneOrphanWorktrees(this.ctx, id)
   }
 
   projectViews(opts: { includeArchived?: boolean } = {}): Promise<ProjectView[]> {
     const key = opts.includeArchived ? 'all' : 'active'
     const existing = this.inflightProjectViews.get(key)
     if (existing) return existing
-    const pending = projectViews(this.ctx, opts).finally(() => {
-      if (this.inflightProjectViews.get(key) === pending) this.inflightProjectViews.delete(key)
+    const p = projectViews(this.ctx, opts).finally(() => {
+      this.inflightProjectViews.delete(key)
     })
-    this.inflightProjectViews.set(key, pending)
-    return pending
+    this.inflightProjectViews.set(key, p)
+    return p
   }
 
   // ---- acceptance criteria library ----
@@ -242,7 +229,24 @@ export class Runtime {
     return result.task
   }
 
-  /** Atomically update tags / priority / notes; unknown ids are 404s. */
+  /** Start the manually driven work timer; closed tasks refuse to start (400). */
+  startTaskTimer(id: string): WorktreeTask {
+    const result = this.ctx.store.startTaskTimer(id)
+    if (result.ok) return result.task
+    throw new TaskError(
+      result.reason === 'missing' ? `任务不存在：${id}` : '已合并 / 已清理 / 已归档的任务不能开始计时',
+      result.reason === 'missing' ? 404 : 400,
+    )
+  }
+
+  /** Stop the work timer and fold the running interval into the total. */
+  stopTaskTimer(id: string): WorktreeTask {
+    const result = this.ctx.store.stopTaskTimer(id)
+    if (!result.ok) throw new TaskError(`任务不存在：${id}`, 404)
+    return result.task
+  }
+
+  /** Atomically update tags / priority / notes / dependencies; unknown ids are 404s. */
   updateTaskMeta(id: string, patch: TaskMetaPatch): WorktreeTask {
     const result = this.ctx.store.updateTaskMeta(id, patch)
     if (result.ok) return result.task
@@ -250,7 +254,14 @@ export class Runtime {
       : result.reason === 'tags-too-many' ? '标签最多 8 个'
         : result.reason === 'tags-too-long' ? '单个标签最多 24 个字符'
           : result.reason === 'priority-invalid' ? '优先级只能是 low、normal 或 high'
-            : '备注最多 2000 个字符'
+            : result.reason === 'due-invalid' ? '截止日期无效'
+              : result.reason === 'estimate-invalid' ? '规模估算只能是 1、2、3、5 或 8 点'
+                : result.reason === 'notes-too-long' ? '备注最多 2000 个字符'
+                : result.reason === 'deps-too-many' ? '前置任务最多 8 个'
+                  : result.reason === 'deps-self' ? '不能依赖自己'
+                    : result.reason === 'deps-missing' ? '前置任务不存在'
+                      : result.reason === 'deps-cross-project' ? '只能依赖同一项目的任务'
+                        : '不能形成循环依赖'
     throw new TaskError(message, result.reason === 'missing' ? 404 : 400)
   }
 
@@ -328,18 +339,6 @@ export class Runtime {
     return mergeTask(this.ctx, id, opts)
   }
 
-  push(id: string, opts: { remote?: string; forceWithLease?: boolean } = {}) {
-    return pushTask(this.ctx, id, opts)
-  }
-
-  createPr(id: string, opts: { title?: string; body?: string; draft?: boolean; remote?: string; pushFirst?: boolean } = {}) {
-    return createTaskPr(this.ctx, id, opts)
-  }
-
-  syncBaseline(id: string, mode: 'merge' | 'rebase' = 'merge') {
-    return syncTaskBaseline(this.ctx, id, mode)
-  }
-
   restoreAfterMerge(id: string): Promise<WorktreeTask> {
     return restoreAfterMerge(this.ctx, id)
   }
@@ -350,6 +349,30 @@ export class Runtime {
 
   mergePreview(id: string, opts: { force?: boolean } = {}): Promise<MergePreview> {
     return mergePreview(this.ctx, id, opts)
+  }
+
+  runTaskSetup(id: string): Promise<WorktreeTask> {
+    return runTaskSetup(this.ctx, id)
+  }
+
+  runTaskVerify(id: string): Promise<WorktreeTask> {
+    return runTaskVerify(this.ctx, id)
+  }
+
+  openWorktree(id: string, target: OpenTarget, editor?: string): Promise<{ target: OpenTarget; path: string }> {
+    return openTaskWorktree(this.ctx, id, target, editor)
+  }
+
+  syncBaseline(id: string, opts: { mode?: 'merge' | 'rebase'; timeoutMs?: number } = {}): Promise<{ ok: true } | { ok: false; conflict: boolean; files: string[]; message: string }> {
+    return syncBaselineTask(this.ctx, id, opts)
+  }
+
+  pushTask(id: string, opts: { remote?: string; forceWithLease?: boolean } = {}): Promise<{ remote: string; branch: string; output: string }> {
+    return pushTaskBranch(this.ctx, id, opts)
+  }
+
+  createTaskPr(id: string, opts: { title?: string; body?: string; draft?: boolean; remote?: string } = {}): Promise<{ url: string; output: string }> {
+    return createTaskPullRequest(this.ctx, id, opts)
   }
 
   // ---- cleanup, archive & session binding ----

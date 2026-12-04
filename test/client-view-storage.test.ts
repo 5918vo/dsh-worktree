@@ -29,10 +29,10 @@ class MemoryStorage {
 function view(over: Record<string, any> = {}): SavedView {
   return {
     id: 'v1',
-    name: 'Pending',
+    name: 'Overdue',
     createdAt: 1,
     query: 'login',
-    filter: 'pending',
+    filter: 'overdue',
     tag: 'api',
     showArchived: false,
     ...over,
