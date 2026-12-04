@@ -1,4 +1,6 @@
 import { h } from '../ui'
+import { iconSvg } from '../icons'
+import { fill } from '../markdown'
 import type { ProjectView, TaskView } from '../../models'
 import { boardStatus, type BoardTheme } from '../model'
 
@@ -62,7 +64,7 @@ export function CommandBar(props: CommandBarProps) {
               'aria-expanded': props.railHidden ? 'false' : 'true',
               onClick: props.onToggleRail,
             },
-            '◧',
+            iconSvg('panelLeft', 14),
           )
         : null,
       h(
@@ -104,11 +106,8 @@ export function CommandBar(props: CommandBarProps) {
             'span',
             { className: 'dshwd-fleet-pulse dshwd-mono' },
             runningCount > 0 ? h('span', { className: 'dshwd-pulse-dot', 'aria-hidden': 'true' }) : null,
-            h(
-              'span',
-              null,
-              [runningCount > 0 ? `${runningCount} RUN` : '', reviewCount > 0 ? `${reviewCount} REV` : ''].filter(Boolean).join(' · '),
-            ),
+            runningCount > 0 ? h('span', null, fill(t.boardRunCount, { n: runningCount })) : null,
+            reviewCount > 0 ? h('span', null, fill(t.boardReviewCount, { n: reviewCount })) : null,
           )
         : null,
     ),
@@ -181,17 +180,16 @@ export function CommandBar(props: CommandBarProps) {
           'aria-label': t.addProject,
           onClick: props.onAddProject,
         },
-        '⊞',
+        iconSvg('gridPlus', 14),
       ),
       h(
         'button',
         {
           type: 'button',
-          className: 'dshwd-btn dshwd-btn-cta',
+          className: 'dshwd-btn dshwd-btn-outline',
           title: String(t.boardPublishShortcut),
           onClick: props.onPublish,
         },
-        '+ ',
         t.publish,
       ),
       h(
@@ -203,7 +201,7 @@ export function CommandBar(props: CommandBarProps) {
           'aria-label': props.theme === 'dark' ? t.boardThemeLight : t.boardThemeDark,
           onClick: props.onToggleTheme,
         },
-        props.theme === 'dark' ? '☀' : '☾',
+        iconSvg(props.theme === 'dark' ? 'sun' : 'moon', 14),
       ),
       props.viewMode === 'focus' && props.selectedTaskId
         ? h(
@@ -216,7 +214,7 @@ export function CommandBar(props: CommandBarProps) {
               'aria-expanded': props.inspectorHidden ? 'false' : 'true',
               onClick: props.onToggleInspector,
             },
-            '◨',
+            iconSvg('panelRight', 14),
           )
         : null,
     ),

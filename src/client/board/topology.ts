@@ -1,4 +1,5 @@
 import { h } from '../ui'
+import { iconSvg } from '../icons'
 import type { ProjectView, TaskView } from '../../models'
 import { boardBranch, boardStatus, boardStatusLabel, criteria, criteriaProgress } from '../model'
 import { dueStateOf, parseEstimate } from '../../task-meta'
@@ -16,6 +17,7 @@ export interface TopologyViewProps {
   onSelectTask: (taskId: string, projectId: string) => void
   onSelectProject: (projectId: string) => void
   onPublish: (projectId?: string) => void
+  onAcceptance?: (taskId: string, projectId: string) => void
 }
 
 /**
@@ -52,7 +54,6 @@ export function TopologyView(props: TopologyViewProps) {
       h(
         'div',
         null,
-        h('div', { className: 'dshwd-topo-eyebrow dshwd-mono' }, 'LIVE GIT WORKTREE FLEET · TOPOLOGY'),
         h('h1', { className: 'dshwd-topo-title' }, isZh ? '并行分支拓扑指挥台' : 'Parallel Worktree Topology'),
       ),
       h(
@@ -86,21 +87,21 @@ export function TopologyView(props: TopologyViewProps) {
               },
               view.project.name,
             ),
-            h('span', { className: 'dshwd-topo-trunk dshwd-mono' }, `TRUNK · ${view.project.baseBranch || 'main'}`),
+            h('span', { className: 'dshwd-topo-trunk dshwd-mono' }, t.boardBaseline),
+            h('span', { className: 'dshwd-mono' }, view.project.baseBranch || 'main'),
             h('span', { className: 'dshwd-mono dshwd-text-muted', style: { fontSize: '11px' } }, view.project.repoPath),
           ),
           h(
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-            h('span', { className: 'dshwd-mono dshwd-text-muted', style: { fontSize: '10.5px' } }, `${list.length} WORKTREES`),
+            h('span', { className: 'dshwd-mono dshwd-text-muted', style: { fontSize: '11px' } }, fill(t.boardWorktrees, { n: list.length })),
             h(
               'button',
               {
                 type: 'button',
-                className: 'dshwd-btn dshwd-btn-mini',
+                className: 'dshwd-btn dshwd-btn-mini dshwd-btn-outline',
                 onClick: () => props.onPublish(view.project.id),
               },
-              '+ ',
               t.publish,
             ),
           ),
@@ -152,6 +153,7 @@ export function TopologyView(props: TopologyViewProps) {
                     h(
                       'svg',
                       { viewBox: '0 0 140 72', preserveAspectRatio: 'none' },
+                      h('title', null, `${boardBranch(task.branch)} · ${String(pendingLabel(t, pendingKind) || boardStatusLabel(t, st))} · +${ahead} · ${dirty > 0 ? fill(t.boardDirtyCount, { n: dirty }) : t.boardClean}`),
                       h('line', {
                         x1: 24,
                         y1: 0,
@@ -186,19 +188,23 @@ export function TopologyView(props: TopologyViewProps) {
                     ),
                   ),
                   h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'dshwd-topo-card' + cardMod,
-                      onClick: () => props.onSelectTask(task.id, view.project.id),
-                    },
+                    'div',
+                    { className: 'dshwd-topo-card-wrap' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'dshwd-topo-card' + cardMod,
+                        title: `${boardBranch(task.branch)} · ${String(pendingLabel(t, pendingKind) || boardStatusLabel(t, st))} · +${ahead} · ${dirty > 0 ? fill(t.boardDirtyCount, { n: dirty }) : t.boardClean}`,
+                        onClick: () => props.onSelectTask(task.id, view.project.id),
+                      },
                     h(
                       'div',
                       { style: { minWidth: 0 } },
                       h(
                         'div',
                         { className: 'dshwd-topo-card-title' },
-                        task.pinnedAt ? h('span', { style: { color: 'var(--accent)' } }, '★') : null,
+                        task.pinnedAt ? h('span', { style: { color: 'var(--accent)', display: 'inline-flex' } }, iconSvg('star', 14)) : null,
                         h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, task.title),
                       ),
                       h(
@@ -207,8 +213,8 @@ export function TopologyView(props: TopologyViewProps) {
                         h('span', null, boardBranch(task.branch)),
                         h('span', null, `+${ahead}`),
                         dirty > 0
-                          ? h('span', { className: 'dshwd-text-warn' }, `${dirty} dirty`)
-                          : h('span', { className: 'dshwd-text-ok' }, 'clean'),
+                          ? h('span', { className: 'dshwd-text-warn' }, fill(t.boardDirtyCount, { n: dirty }))
+                          : h('span', { className: 'dshwd-text-ok' }, t.boardClean),
                         cItems.length ? h('span', null, `${cProg.checked}/${cProg.total}`) : null,
                       ),
                     ),
@@ -243,9 +249,22 @@ export function TopologyView(props: TopologyViewProps) {
                     ),
                     h(
                       'span',
-                      { className: 'dshwd-btn dshwd-btn-mini' + (running || st.key === 'review' ? ' dshwd-btn-cta' : '') },
-                      isZh ? '进入驾驶舱 →' : 'Open →',
+                      { className: 'dshwd-btn dshwd-btn-mini dshwd-btn-outline' },
+                      t.boardOpenCockpit,
                     ),
+                    ),
+                    pendingKind || st.key === 'review'
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'dshwd-btn dshwd-btn-mini dshwd-btn-outline',
+                            title: String(t.boardAcceptanceView),
+                            onClick: () => props.onAcceptance?.(task.id, view.project.id),
+                          },
+                          t.boardAcceptanceView,
+                        )
+                      : null,
                   ),
                 )
               })

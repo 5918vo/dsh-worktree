@@ -39,6 +39,10 @@ export const WORKBENCH_COMMAND_DECK_CSS = `
 .dshw-board .dshwd-icon-btn svg { width: 15px; height: 15px; display: block; }
 .dshw-board .dshwd-tbar .dshwd-icon-btn { display: inline-flex; align-items: center; justify-content: center; }
 
+/* Unified stroke icons (inline SVG, aria-hidden) */
+.dshw-board .dshwd-ico { display: block; width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.dshw-board .dshwd-ico-lg { width: 16px; height: 16px; }
+
 /* Command Palette Modal */
 .dshw-board .dshwd-palette-backdrop { align-items: flex-start; padding-top: 10vh; }
 .dshw-board .dshwd-palette { width: 100%; max-width: 560px; max-height: 70vh; background: var(--bg-modal); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: var(--modal-shadow); display: flex; flex-direction: column; overflow: hidden; }
@@ -73,6 +77,8 @@ export const WORKBENCH_COMMAND_DECK_CSS = `
 .dshw-board .dshwd-topo-svg { height: 72px; position: relative; }
 .dshw-board .dshwd-topo-svg svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .dshw-board .dshwd-topo-svg text { font-family: var(--font-mono); font-size: 9.5px; fill: var(--text-3); }
+.dshw-board .dshwd-topo-card-wrap { display: flex; align-items: stretch; gap: 6px; min-width: 0; }
+.dshw-board .dshwd-topo-card-wrap > .dshwd-topo-card { flex: 1; }
 .dshw-board .dshwd-topo-card { display: grid; grid-template-columns: minmax(0, 1.5fr) auto auto auto; align-items: center; gap: 14px; padding: 10px 14px; margin: 4px 0; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-elevated); transition: border-color .12s, background-color .12s, transform .12s; cursor: pointer; text-align: left; }
 .dshw-board .dshwd-topo-card:hover { border-color: var(--accent-line); transform: translateX(3px); }
 .dshw-board .dshwd-topo-card--run { border-color: var(--accent-line); }
@@ -86,7 +92,7 @@ export const WORKBENCH_COMMAND_DECK_CSS = `
 /* LENS 3: High-Speed Keyboard Operations Matrix */
 .dshw-board .dshwd-matrix-wrap { flex: 1; min-height: 0; overflow: auto; padding: 18px 24px 32px; background: var(--bg-canvas); }
 .dshw-board .dshwd-matrix-table { width: 100%; border-collapse: collapse; border: 1px solid var(--line); background: var(--bg-card); }
-.dshw-board .dshwd-matrix-table th { text-align: left; padding: 8px 12px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; color: var(--text-2); border-bottom: 1px solid var(--line); background: var(--bg-rail); white-space: nowrap; }
+.dshw-board .dshwd-matrix-table th { text-align: left; padding: 8px 12px; font-size: 11px; font-weight: 600; color: var(--text-2); border-bottom: 1px solid var(--line); background: var(--bg-rail); white-space: nowrap; }
 .dshw-board .dshwd-matrix-sort { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; }
 .dshw-board .dshwd-matrix-sort:hover { color: var(--text-1); }
 .dshw-board .dshwd-matrix-sort.dshwd-on { color: var(--accent); }

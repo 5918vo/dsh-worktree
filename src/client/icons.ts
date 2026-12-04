@@ -2,6 +2,25 @@
  * Icon set (single inline sprite, no extra dependency)
  * ------------------------------------------------------------------------ */
 
+import { h } from './ui'
+
+/** A consistent 24x24 outline icon rendered inline at 14px/16px. */
+export function iconSvg(name: string, size: 14 | 16 = 14): any {
+  const shapes = ICONS[name] || []
+  return h(
+    'svg',
+    {
+      className: 'dshwd-ico' + (size === 16 ? ' dshwd-ico-lg' : ''),
+      viewBox: '0 0 24 24',
+      width: size,
+      height: size,
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
+    shapes.map((shape: any, i: number) => h(shape[0], Object.assign({ key: i }, shape[1]))),
+  )
+}
+
 export const ICONS: Record<string, any[]> = {
   layers: [
     ['path', { d: 'm12 3 9 5-9 5-9-5 9-5Z' }],
@@ -104,6 +123,7 @@ export const ICONS: Record<string, any[]> = {
   ],
   circle: [['circle', { cx: 12, cy: 12, r: 8 }]],
   play: [['path', { d: 'm8 5 11 7-11 7Z' }]],
+  pause: [['path', { d: 'M9 5v14M15 5v14' }]],
   info: [
     ['circle', { cx: 12, cy: 12, r: 9 }],
     ['path', { d: 'M12 11v5M12 8h.01' }],
@@ -130,5 +150,29 @@ export const ICONS: Record<string, any[]> = {
     ['path', { d: 'M12 18v-5' }],
     ['path', { d: 'm9.5 15.5 2.5-2.5 2.5 2.5' }],
   ],
+  panelLeft: [
+    ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }],
+    ['path', { d: 'M9 4v16' }],
+  ],
+  panelRight: [
+    ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }],
+    ['path', { d: 'M15 4v16' }],
+  ],
+  panels: [
+    ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }],
+    ['path', { d: 'M9 4v16M15 4v16' }],
+  ],
+  gridPlus: [
+    ['rect', { x: 3, y: 3, width: 7, height: 7, rx: 1.4 }],
+    ['rect', { x: 14, y: 3, width: 7, height: 7, rx: 1.4 }],
+    ['rect', { x: 3, y: 14, width: 7, height: 7, rx: 1.4 }],
+    ['path', { d: 'M17.5 14v7M14 17.5h7' }],
+  ],
+  sun: [
+    ['circle', { cx: 12, cy: 12, r: 4 }],
+    ['path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41' }],
+  ],
+  moon: [['path', { d: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z' }]],
+  star: [['path', { d: 'm12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3Z' }]],
 }
 

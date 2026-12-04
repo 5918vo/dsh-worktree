@@ -148,7 +148,7 @@ export function Diff(props: StageProps) {
                   'div',
                   { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '6px' } },
                   h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: replySending, onClick: () => setReplyFile('') }, t.cancel),
-                  h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-cta dshwd-btn-mini', disabled: replySending || !replyText.trim(), onClick: () => void submitFeedback(file.path) }, t.diffFeedbackSend),
+                  h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-outline dshwd-btn-mini', disabled: replySending || !replyText.trim(), onClick: () => void submitFeedback(file.path) }, t.diffFeedbackSend),
                 ),
               )
             : null,

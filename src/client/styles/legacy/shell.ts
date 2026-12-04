@@ -65,6 +65,7 @@ export const LEGACY_SHELL_CSS = `
 .dshw-rail-controls .dshw-search input{padding-right:26px}
 .dshw-pills{display:flex;gap:4px}
 .dshw-pill{flex:1;height:24px;border:1px solid transparent;border-radius:5px;background:transparent;color:var(--dshw-text-3);font-size:11px;font-weight:500;cursor:pointer;transition:background-color .12s,border-color .12s,color .12s;padding:0}
+.dshw-pill:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dshw-pill:hover{color:var(--dshw-text-2);background:var(--dshw-hover)}
 .dshw-pill--on{color:var(--dshw-text);background:var(--dshw-elevated);border-color:var(--dshw-border);box-shadow:var(--dshw-specular)}
 .dshw-pill__count{font-variant-numeric:tabular-nums;margin-left:3px;color:var(--dshw-text-3)}

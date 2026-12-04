@@ -65,13 +65,13 @@ export function Live(props: StageProps) {
       h(
         'div',
         { className: 'dshwd-stream' },
-        h('div', { className: 'dshwd-stream-head' }, h('span', { className: 'dshwd-mono' }, 'SESSION · —')),
+        h('div', { className: 'dshwd-stream-head' }, h('span', { className: 'dshwd-mono' }, String(t.sessionInfo) + ' —')),
         h(
           'div',
           { className: 'dshwd-empty', style: { minHeight: '160px' } },
           h('div', { className: 'dshwd-empty-title' }, t.noSession),
           h('div', { className: 'dshwd-hint' }, t.boardNoSessionHint),
-          h('button', { className: 'dshwd-btn dshwd-btn-cta', onClick: props.onStartSession }, t.startAgent),
+          h('button', { className: 'dshwd-btn dshwd-btn-outline', onClick: props.onStartSession }, t.startAgent),
         ),
       ),
     )
@@ -137,7 +137,7 @@ export function Live(props: StageProps) {
             t.abortTurn,
           )
         : null,
-      h('button', { className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', onClick: props.onOpenSession }, t.openInSession, ' ↗'),
+      h('button', { className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', onClick: props.onOpenSession }, t.openInSession),
     ),
     h(
       'div',
@@ -273,7 +273,7 @@ export function Live(props: StageProps) {
             'button',
             {
               type: 'button',
-              className: 'dshwd-btn dshwd-btn-cta',
+              className: 'dshwd-btn dshwd-btn-outline',
               disabled: !canSend,
               title: block ? String(t[quickPromptReasonKey(block)] || '') : undefined,
               onClick: () => void send(),

@@ -1,4 +1,5 @@
 import { React, h } from '../ui'
+import { iconSvg } from '../icons'
 import { Banner, Btn, Card, CardHead, Checkbox, CopyBtn, Icon, KV, MenuItem, Modal, Spinner, Stat, BranchCombobox, TextInput } from '../primitives'
 import { useBranchInfo } from '../hooks'
 import { getJson, post } from '../context'
@@ -212,7 +213,7 @@ export function ProjectDetail(props: any) {
               'aria-label': props.railHidden ? t.expand : t.collapse,
               onClick: () => props.onToggleRail(),
             },
-            props.narrow ? [h('span', { key: 'i', 'aria-hidden': 'true' }, '‹'), h('span', { key: 't', className: 'dshwd-btn-label' }, t.backToList)] : '◧',
+            props.narrow ? [h('span', { key: 'i', 'aria-hidden': 'true' }, '‹'), h('span', { key: 't', className: 'dshwd-btn-label' }, t.backToList)] : iconSvg('panelLeft', 16),
           )
         : null,
       h(
@@ -229,7 +230,7 @@ export function ProjectDetail(props: any) {
       { className: 'dshw-topbar-right' },
       h('span', { className: 'dshw-mono dshwd-topbar-count', style: { fontSize: '11px', color: 'var(--dshw-text-3)' } }, counts.total + ' ' + t.taskUnit),
       props.onToggleInspector
-        ? h('button', { type: 'button', className: 'dshw-btn dshw-btn--ghost dshw-btn--sm', ...panelToggleAttrs(!!props.inspectorHidden, t), onClick: () => props.onToggleInspector() }, '◨')
+        ? h('button', { type: 'button', className: 'dshw-btn dshw-btn--ghost dshw-btn--sm', ...panelToggleAttrs(!!props.inspectorHidden, t), onClick: () => props.onToggleInspector() }, iconSvg('panelRight', 16))
         : null,
     ),
   )

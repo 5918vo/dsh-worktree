@@ -6,7 +6,8 @@
  */
 
 import { React, h, useStyles } from './ui'
-import { getJson } from './context'
+import { iconSvg } from './icons'
+import { getJson, postLong } from './context'
 import { upsertPublishedTask, visibleProjectViews } from './board-data'
 import { copyText } from './format'
 import { ProjectDetail } from './project-detail'
@@ -133,6 +134,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const [toast, setToast] = React.useState(null as { message: string; error?: boolean } | null)
   const [notice, setNotice] = React.useState(null as { message: string } | null)
   const [narrow, setNarrow] = React.useState(false)
+  const [matrixSelection, setMatrixSelection] = React.useState(() => new Set<string>())
   const [paletteOpen, setPaletteOpen] = React.useState(false)
   const [viewMode, setViewModeState] = React.useState(() => {
     try {
@@ -177,6 +179,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const rootRef = React.useRef(null as HTMLDivElement | null)
   const compactRef = React.useRef(false)
   const narrowRef = React.useRef(false)
+  const splitRailOverride = React.useRef(false)
   const searchRef = React.useRef(null as HTMLInputElement | null)
   const toastTimer = React.useRef(null as ReturnType<typeof setTimeout> | null)
 
@@ -278,6 +281,15 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     setRailHidden(narrow)
   }, [narrow])
 
+  // Split Live needs two comfortable reading columns on normal desktop widths:
+  // collapse the rail automatically, but never fight a manual expand afterwards.
+  React.useEffect(() => {
+    splitRailOverride.current = false
+  }, [splitLive])
+  React.useEffect(() => {
+    if (!narrow && splitLive && !splitRailOverride.current) setRailHidden(true)
+  }, [narrow, splitLive])
+
   // The banner explains the action the user just attempted; it must not follow
   // them to another task.
   React.useEffect(() => {
@@ -301,6 +313,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     setInspectorHidden(next.inspectorHidden)
   }
   const toggleSide = (side: DrawerSide) => {
+    if (side === 'rail' && !narrow && splitLive && railHidden) splitRailOverride.current = true
     if (narrow && activeDrawer(drawerState, narrow, !!selectedTask) === null) {
       drawerReturn.current = document.activeElement
     }
@@ -704,6 +717,10 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           selectProject(pid)
         },
         onPublish: (pid?: string) => openPublish(pid),
+        onAcceptance: (taskId: string, pid: string) => {
+          selectTask(taskId, pid)
+          setInspectorHidden(false)
+        },
       })
       : viewMode === 'matrix'
         ? h(MatrixView, {
@@ -716,6 +733,65 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           onSelectTask: selectTask,
           onQuick: runQuick,
           onPinTask: actions.runPin,
+          selectedIds: matrixSelection,
+          onToggleSelect: (taskId: string) => setMatrixSelection((prev: Set<string>) => {
+            const next = new Set(prev)
+            if (next.has(taskId)) next.delete(taskId)
+            else next.add(taskId)
+            return next
+          }),
+          onSelectAll: (ids: string[], selected: boolean) => setMatrixSelection(() => {
+            const next = new Set<string>()
+            if (selected) for (const id of ids) next.add(id)
+            return next
+          }),
+          onBulkArchive: (archived: boolean) => {
+            const ids = Array.from(matrixSelection)
+            if (!ids.length || busy) return
+            setBusy('bulk-archive')
+            void (async () => {
+              try {
+                for (const id of ids) {
+                  await postLong(archived ? 'task/unarchive' : 'task/archive', { id })
+                }
+                say(archived ? t.unarchiveDone : t.archiveDone)
+                setMatrixSelection(new Set())
+                await refresh()
+              } catch (e) {
+                say(e instanceof Error ? e.message : String(e), true)
+              } finally {
+                setBusy('')
+              }
+            })()
+          },
+          onBulkCleanup: () => {
+            const ids = Array.from(matrixSelection)
+            if (!ids.length || busy) return
+            setConfirm({
+              title: t.cleanup,
+              body: t.boardCleanupConfirm,
+              label: t.cleanup,
+              danger: true,
+              checks: [
+                { key: 'force', label: t.force, hint: t.cleanupForceHint, disabled: true },
+                { key: 'deleteBranch', label: t.deleteBranch, hint: t.cleanupBranchHint },
+                { key: 'forceDeleteBranch', label: t.forceDeleteBranch, hint: t.forceDeleteBranchHint, dependsOn: 'deleteBranch', disabled: true },
+              ],
+              run: async (values: Record<string, boolean>) => {
+                for (const id of ids) {
+                  await postLong('task/cleanup', {
+                    id,
+                    force: !!values.force,
+                    deleteBranch: !!values.deleteBranch,
+                    forceDeleteBranch: !!values.deleteBranch && !!values.forceDeleteBranch,
+                  })
+                }
+                say(values.deleteBranch ? t.cleanupDoneBranch : t.cleanupDone)
+                setMatrixSelection(new Set())
+                void refresh()
+              },
+            })
+          },
         })
         : h('div', {
         className: 'dshwd-app'
@@ -864,7 +940,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
                   'aria-label': t.boardCollapseLeft,
                   'aria-expanded': railHidden ? 'false' : 'true',
                   onClick: () => toggleSide('rail'),
-                }, '◧'),
+                }, iconSvg('panelLeft', 16)),
                 h('span', { className: 'dshwd-breadcrumb' }, err || (loaded ? t.boardSelectTask : t.loading)))),
             h('div', { className: 'dshwd-empty', style: { flex: '1' } },
               h('div', { className: 'dshwd-empty-title' }, err ? t.connectionLost : loaded ? t.boardSelectTask : t.loading),

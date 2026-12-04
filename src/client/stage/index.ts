@@ -1,4 +1,5 @@
 import { h } from '../ui'
+import { iconSvg } from '../icons'
 import { relTime, taskStamp } from '../format'
 import { boardStatus, boardStatusLabel, commitRangeText, diffCount, shortSha } from '../model'
 import { pendingLabel } from '../status'
@@ -195,7 +196,7 @@ export function Stage(props: StageProps) {
             h('span', null, props.projectName),
             h('span', null, '/'),
             h('strong', { className: 'dshwd-mono' }, task.branch || '—'),
-            h('span', null, '→'),
+            h('span', null, '/'),
             h('span', { className: 'dshwd-mono' }, task.baseBranch),
           ),
         ),
@@ -207,14 +208,20 @@ export function Stage(props: StageProps) {
                 'button',
                 {
                   type: 'button',
-                  className: 'dshwd-btn dshwd-btn-mini' + (timing ? ' dshwd-btn-cta' : ''),
+                  className: 'dshwd-btn dshwd-btn-mini dshwd-btn-outline',
                   disabled: !!props.metaBusy,
-                  title: t.taskWorkHint,
+                  title: timing ? String(t.taskWorkHint) : String(t.boardAcceptanceRun),
                   onClick: () => {
                     void props.onTimer!(timing ? 'stop' : 'start').catch(() => {})
                   },
                 },
-                h('span', { className: 'dshwd-mono' }, (timing ? '● ' : '▶ ') + workTotalText(t, task)),
+                h(
+                  'span',
+                  { style: { display: 'inline-flex', alignItems: 'center', gap: '5px' } },
+                  iconSvg(timing ? 'pause' : 'play', 14),
+                  h('span', { className: 'dshwd-mono' }, workTotalText(t, task)),
+                  timing ? null : h('span', null, t.boardAcceptanceRun),
+                ),
               )
             : null,
           props.narrow
@@ -227,7 +234,7 @@ export function Stage(props: StageProps) {
                   'aria-expanded': props.inspectorHidden ? 'false' : 'true',
                   onClick: props.onToggleInspector,
                 },
-                '◨ ',
+                iconSvg('panelRight', 14),
                 t.boardInspector,
               )
             : null,
@@ -273,9 +280,12 @@ export function Stage(props: StageProps) {
                 style: { color: 'var(--text-3)', fontSize: '11px' },
                 title: commitRangeText(t, { baseSha: props.baseSha, headSha: props.headSha, merged: taskView.snapshot.merged, baseBranch: task.baseBranch }),
               },
-              commitRangeText(t, { baseSha: props.baseSha, headSha: props.headSha, merged: taskView.snapshot.merged, baseBranch: task.baseBranch }) +
-                ' · ' +
-                relTime(updated, t),
+              h(
+                'span',
+                { style: { display: 'inline-flex', alignItems: 'center', gap: '7px' } },
+                h('span', null, commitRangeText(t, { baseSha: props.baseSha, headSha: props.headSha, merged: taskView.snapshot.merged, baseBranch: task.baseBranch })),
+                h('span', null, relTime(updated, t)),
+              ),
             ),
           ),
         ),
@@ -319,7 +329,7 @@ export function Stage(props: StageProps) {
                 title: isZh ? '快捷键 L：在概览右侧并排监看实时会话' : 'Shortcut L: Dock Live Agent stream beside Overview',
                 onClick: props.onToggleSplitLive,
               },
-              '◫ ',
+              iconSvg('panels', 14),
               isZh ? '同屏监看实时流' : 'Split Live',
             )
           : null,
