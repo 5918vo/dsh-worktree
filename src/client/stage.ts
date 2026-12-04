@@ -125,10 +125,21 @@ export function Stage(props: StageProps) {
     }
   }
   const blockers = blockerTexts.length
-    ? h('div', { className: 'dshwd-notice dshwd-alert dshwd-alert-warn', role: 'status' },
-      h('div', { className: 'dshwd-notice-text' },
-        h('div', { className: 'dshwd-notice-title' }, t.boardBlockersTitle),
-        h('ul', { className: 'dshwd-blocker-list' }, blockerTexts.map((text, i) => h('li', { key: i }, text)))))
+    ? props.tab === 'overview'
+      ? h('div', { className: 'dshwd-notice dshwd-alert dshwd-alert-warn', role: 'status' },
+        h('div', { className: 'dshwd-notice-text' },
+          h('div', { className: 'dshwd-notice-title' }, t.boardBlockersTitle),
+          h('ul', { className: 'dshwd-blocker-list' }, blockerTexts.map((text, i) => h('li', { key: i }, text)))))
+      : h('div', { className: 'dshwd-notice dshwd-alert dshwd-alert-warn dshwd-blocker-compact', role: 'status' },
+        h('span', { className: 'dshwd-blocker-compact-text', title: blockerTexts.join(' · ') },
+          h('strong', null, `${t.boardBlockersTitle} (${blockerTexts.length})`),
+          ' · ',
+          blockerTexts[0]),
+        h('button', {
+          type: 'button',
+          className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+          onClick: () => props.onTab('overview'),
+        }, t.view))
     : null
   return h('main', { className: 'dshwd-stage' },
     h('div', { className: 'dshwd-topbar' },

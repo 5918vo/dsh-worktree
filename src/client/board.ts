@@ -139,6 +139,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
   const compactRef = React.useRef(false)
   const narrowRef = React.useRef(false)
   const searchRef = React.useRef(null as HTMLInputElement | null)
+  const visibleOrderRef = React.useRef([] as Array<{ id: string; projectId: string }>)
   const toastTimer = React.useRef(null as ReturnType<typeof setTimeout> | null)
 
   // An error toast vanishes in 6s; the same text also becomes a sticky inline
@@ -346,6 +347,26 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       }
       if (!typing && e.key === '[') { e.preventDefault(); toggleSide('rail'); return }
       if (!typing && e.key === ']') { e.preventDefault(); toggleSide('inspector'); return }
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === 'j' || e.key === 'ArrowDown' || e.key === 'k' || e.key === 'ArrowUp') {
+          const list = visibleOrderRef.current
+          if (list.length) {
+            e.preventDefault()
+            const delta = (e.key === 'j' || e.key === 'ArrowDown') ? 1 : -1
+            const idx = list.findIndex((item: { id: string; projectId: string }) => item.id === selectedTaskId)
+            const next = idx < 0
+              ? (delta > 0 ? list[0] : list[list.length - 1])
+              : list[(idx + delta + list.length) % list.length]
+            if (next) selectTask(next.id, next.projectId)
+            return
+          }
+        }
+        if (selectedTaskId && (e.key === '1' || e.key === '2' || e.key === '3')) {
+          e.preventDefault()
+          setTab(e.key === '1' ? 'overview' : e.key === '2' ? 'live' : 'diff')
+          return
+        }
+      }
       if (e.key === 'Escape' && active === searchRef.current && query) setQuery('')
     }
     document.addEventListener('keydown', onKey)
@@ -558,6 +579,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
     (task: any) => pendingLabel(t, pendingOf(task)),
     tagFilter,
   )
+  visibleOrderRef.current = filtered.flatMap((view: ProjectView) => view.tasks.map((tv: TaskView) => ({ id: tv.task.id, projectId: view.project.id })))
   // Only an actually empty result may own the rail; a search or filter that
   // still matched rows must keep rendering them. While the first load is in
   // flight, show nothing rather than claiming there are no projects.

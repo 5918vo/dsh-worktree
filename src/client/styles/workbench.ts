@@ -107,7 +107,7 @@ export const WORKBENCH_CSS = `
 .dshw-board .dshwd-group-head:hover { color: var(--text-2); }
 .dshw-board .dshwd-item { position: relative; display: block; padding: 9px 10px; border-radius: 7px; border: 1px solid transparent; margin-bottom: 2px; transition: background .12s, border-color .12s; }
 .dshw-board .dshwd-item:hover { background: var(--bg-hover); }
-.dshw-board .dshwd-item.dshwd-active { background: var(--bg-elevated); border-color: var(--line); box-shadow: var(--specular); }
+.dshw-board .dshwd-item.dshwd-active { background: var(--bg-elevated); border-color: var(--line); box-shadow: inset 2px 0 0 var(--accent), var(--specular); }
 .dshw-board .dshwd-item-main { display: block; width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .dshw-board .dshwd-item-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 .dshw-board .dshwd-item-actions { position: absolute; top: 6px; right: 6px; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-elevated); box-shadow: 0 2px 8px rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .12s; }
@@ -364,6 +364,10 @@ export const WORKBENCH_CSS = `
 .dshw-board .dshwd-hint { color: var(--text-3); font-size: 11px; line-height: 1.5; }
 /* Persistent inline notice: same text as the error toast, but it stays put. */
 .dshw-board .dshwd-notice { align-items: flex-start; margin-bottom: 14px; }
+.dshw-board .dshwd-stage-body > .dshwd-notice { max-width: 820px; margin-inline: auto; }
+.dshw-board .dshwd-blocker-compact { align-items: center; padding: 6px 10px; gap: 10px; }
+.dshw-board .dshwd-blocker-compact-text { min-width: 0; flex: 1 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; color: var(--text-2); }
+.dshw-board .dshwd-blocker-compact-text strong { color: var(--warn); font-weight: 600; }
 .dshw-board .dshwd-notice-text { min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
 .dshw-board .dshwd-notice-title { font-weight: 600; margin-bottom: 2px; }
 .dshw-board .dshwd-notice-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
