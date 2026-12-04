@@ -741,6 +741,7 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           narrow,
           onClose: () => setDrawers(closeDrawer({ railHidden, inspectorHidden }, 'inspector')),
           onCopy: (text: string) => { copyText(text); say(t.copied) },
+          onOpenWorktree: actions.runOpenWorktree,
           onSyncBaseline: actions.runSyncBaseline,
           onArchive: () => actions.archiveTask(false),
           onUnarchive: () => actions.archiveTask(true),

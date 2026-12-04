@@ -30,6 +30,8 @@ export interface InspectorProps {
   narrow?: boolean
   onClose?: () => void
   onCopy: (text: string) => void
+  /** Open the worktree in a local external tool (terminal / explorer / editor). */
+  onOpenWorktree?: (target: 'explorer' | 'terminal' | 'editor') => void
   /** Send the base-sync instruction for the given preview files. */
   onSyncBaseline: (files: string[]) => void
   onArchive: () => void
@@ -194,7 +196,13 @@ export function Inspector(props: InspectorProps) {
               title: t.copyWorktree,
               'aria-label': t.copyWorktree,
               onClick: () => props.onCopy(task.worktreePath),
-            }, '⧉')))),
+            }, '⧉'))),
+      !cleaned && props.onOpenWorktree
+        ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('terminal') }, t.openInTerminal),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('explorer') }, t.openInExplorer),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: props.busy !== '', onClick: () => props.onOpenWorktree!('editor') }, t.openInEditor))
+        : null),
 
     h('section', { className: 'dshwd-insp-sec' },
       h('div', { className: 'dshwd-insp-title' }, t.lifecycle),

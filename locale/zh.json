@@ -777,5 +777,12 @@
   "taskVerifyFailed": "验收失败",
   "taskVerifyStale": "提交已更新，需重验",
   "taskVerifyNeverRun": "尚未运行验收命令。",
-  "taskCommandOutput": "查看命令输出"
+  "taskCommandOutput": "查看命令输出",
+  "openInTerminal": "终端",
+  "openInExplorer": "文件夹",
+  "openInEditor": "编辑器",
+  "diffFeedbackBtn": "发给会话修改",
+  "diffFeedbackPlaceholder": "针对 {path} 提出修改意见（Ctrl/Cmd+Enter 发送）…",
+  "diffFeedbackSend": "发送给会话",
+  "diffFeedbackTemplate": "请检查并修改 {path}：\n{note}"
 }

@@ -471,6 +471,21 @@ export function registerHttp(app: App): () => void {
   act('pin', async (id, body) => app.runtime.setTaskPinned(id, body.pinned === true))
   act('setup', async (id) => app.runtime.runSetup(id))
   act('verify', async (id) => app.runtime.runVerify(id))
+  route('task/open', 'POST', async (req, res) => {
+    requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.openWorktree(
+        String(body.id || ''),
+        String(body.target || '') as any,
+        body.editor ? String(body.editor) : undefined,
+      )
+      send(res, 200, result)
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
   // Build the patch from keys the body really carries: a blanket `{tags,
   // priority, notes}` with undefined values would otherwise clear fields.
   act('meta', async (id, body) => {

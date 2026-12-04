@@ -826,6 +826,9 @@ function Live(props: StageProps) {
 
 function Diff(props: StageProps) {
   const { t } = props
+  const [replyFile, setReplyFile] = React.useState('')
+  const [replyText, setReplyText] = React.useState('')
+  const [replySending, setReplySending] = React.useState(false)
   if (props.diffError) {
     return h('div', { className: 'dshwd-alert' }, props.diffError,
       h('button', { className: 'dshwd-btn', onClick: props.onRetryDiff }, t.retry))
@@ -837,17 +840,66 @@ function Diff(props: StageProps) {
   if (!props.diff.files || !props.diff.files.length) {
     return h('div', { className: 'dshwd-empty' }, h('div', { className: 'dshwd-empty-title' }, t.boardNoDiff), h('div', { className: 'dshwd-hint' }, mergedSource ? t.boardDiffMergedHint : t.boardNoDiffHint))
   }
+  const canFeedback = !!(props.onSendPrompt && props.sessionId && !props.pendingKind)
+  const submitFeedback = async (path: string) => {
+    const note = replyText.trim()
+    if (!note || !props.onSendPrompt || replySending) return
+    setReplySending(true)
+    try {
+      await props.onSendPrompt(String(t.diffFeedbackTemplate).replace('{path}', path).replace('{note}', note))
+      setReplyText('')
+      setReplyFile('')
+    } catch {
+      /* toast handled by board */
+    } finally {
+      setReplySending(false)
+    }
+  }
   return h('div', { className: 'dshwd-measure', style: { maxWidth: '960px' } },
     sourceHint,
-    props.diff.files.map((file, i) => h('div', { className: 'dshwd-diff-box', key: file.path + i },
-      h('div', { className: 'dshwd-diff-head' },
-        h('span', { className: 'dshwd-mono' }, file.path),
-        h('span', { className: 'dshwd-mono' }, `+${file.additions} -${file.deletions}`)),
-      h('pre', { style: { margin: 0 } },
-        String(file.patch || '').split('\n').map((line, j) => h('div', {
-          key: j,
-          className: 'dshwd-diff-line dshwd-' + diffLineKind(line),
-        }, line || ' '))))),
+    props.diff.files.map((file, i) => {
+      const open = replyFile === file.path
+      return h('div', { className: 'dshwd-diff-box', key: file.path + i },
+        h('div', { className: 'dshwd-diff-head' },
+          h('span', { className: 'dshwd-mono' }, file.path),
+          h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
+            h('span', { className: 'dshwd-mono' }, `+${file.additions} -${file.deletions}`),
+            canFeedback
+              ? h('button', {
+                type: 'button',
+                className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+                onClick: () => {
+                  setReplyFile(open ? '' : file.path)
+                  setReplyText('')
+                },
+              }, open ? t.cancel : t.diffFeedbackBtn)
+              : null)),
+        open
+          ? h('div', { className: 'dshwd-diff-feedback' },
+            h('textarea', {
+              className: 'dshwd-textarea',
+              rows: 2,
+              value: replyText,
+              disabled: replySending,
+              placeholder: String(t.diffFeedbackPlaceholder).replace('{path}', file.path),
+              onChange: (e: any) => setReplyText(e.target.value),
+              onKeyDown: (e: any) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                  e.preventDefault()
+                  void submitFeedback(file.path)
+                }
+              },
+            }),
+            h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '6px' } },
+              h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini', disabled: replySending, onClick: () => setReplyFile('') }, t.cancel),
+              h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-cta dshwd-btn-mini', disabled: replySending || !replyText.trim(), onClick: () => void submitFeedback(file.path) }, t.diffFeedbackSend)))
+          : null,
+        h('pre', { style: { margin: 0 } },
+          String(file.patch || '').split('\n').map((line, j) => h('div', {
+            key: j,
+            className: 'dshwd-diff-line dshwd-' + diffLineKind(line),
+          }, line || ' '))))
+    }),
     props.diff.truncated
       ? h('div', { className: 'dshwd-hint' }, props.diff.reason || t.boardDiffTruncated)
       : null)

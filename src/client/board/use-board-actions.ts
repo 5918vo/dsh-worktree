@@ -514,6 +514,15 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     }
   }
 
+  async function runOpenWorktree(target: 'explorer' | 'terminal' | 'editor') {
+    if (!selectedTask) return
+    try {
+      await post('task/open', { id: selectedTask.task.id, target })
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    }
+  }
+
   return {
     runAction,
     runCriterion,
@@ -522,6 +531,7 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     runSaveMeta,
     runSetup,
     runVerify,
+    runOpenWorktree,
     runCleanup,
     runDeleteTask,
     runMergeRestore,

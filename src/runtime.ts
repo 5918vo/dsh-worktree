@@ -14,6 +14,7 @@ import { archiveTask, bindTask, cleanupTask, deleteTask, setCriterionChecked as 
 import { mergePreflight, mergePreview, mergeTask, reconcilePendingOps, restoreAfterMerge } from './runtime/merge.js'
 import { addProject, deleteProject, projectViews, publishTask, taskViews, updateProject } from './runtime/projects.js'
 import { runTaskSetup, runTaskVerify } from './runtime/setup.js'
+import { isOpenTarget, openTaskWorktree, type OpenTarget } from './runtime/open.js'
 import { applyStash, backPreflight, backTask, checkoutPreflight, checkoutTask, dropStash, migrateLegacyStashes, stashDiff } from './runtime/review.js'
 import { computeSnapshot, statusOf } from './runtime/snapshot.js'
 import {
@@ -158,6 +159,11 @@ export class Runtime {
 
   runVerify(id: string): Promise<WorktreeTask> {
     return runTaskVerify(this.ctx, id)
+  }
+
+  openWorktree(id: string, target: OpenTarget, editorCommand?: string): Promise<{ ok: true; target: OpenTarget; path: string }> {
+    if (!isOpenTarget(target)) throw new TaskError('target 只能是 explorer、terminal 或 editor', 400)
+    return openTaskWorktree(this.ctx, id, target, editorCommand)
   }
 
   deleteProject(id: string, opts: { withTasks?: boolean; withWorktrees?: boolean }): Promise<{ deletedTasks: number; deletedWorktrees: number }> {
