@@ -327,6 +327,138 @@ export const KINETIC_CSS = `
   transform: translateX(2px);
 }
 
+/* Unified select dropdowns matching the left rail attention-filter pill style */
+.dshw-board select.dshwd-select,
+.dshw-board select.dshwd-tag-filter,
+.dshw-board select.dshwd-view-select,
+.dshw-board .dshw-scope select.dshw-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background-color: var(--bg-stage);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b877f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  color: var(--text-1);
+  cursor: pointer;
+  transition: border-color .14s ease, background-color .14s ease, box-shadow .16s ease;
+}
+.dshw-board select.dshwd-tag-filter,
+.dshw-board select.dshwd-view-select {
+  height: 27px;
+  padding-left: 9px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.dshw-board select.dshwd-select:hover:not(:disabled),
+.dshw-board select.dshwd-tag-filter:hover:not(:disabled),
+.dshw-board select.dshwd-view-select:hover:not(:disabled),
+.dshw-board .dshw-scope select.dshw-input:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background-color: var(--bg-elevated);
+  color: var(--text-1);
+}
+.dshw-board select.dshwd-select:focus,
+.dshw-board select.dshwd-tag-filter:focus,
+.dshw-board select.dshwd-view-select:focus,
+.dshw-board .dshw-scope select.dshw-input:focus {
+  border-color: var(--accent-line);
+  background-color: var(--bg-elevated);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.dshw-board select option {
+  background-color: var(--bg-modal);
+  color: var(--text-1);
+}
+
+/* Unified custom checkbox across board overview, modals and project dialogs (excludes .dshwd-switch). */
+.dshw-board input[type='checkbox']:not(.dshwd-switch input) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-stage);
+  cursor: pointer;
+  transition: background .14s ease, border-color .14s ease, box-shadow .16s ease;
+}
+.dshw-board input[type='checkbox']:not(.dshwd-switch input):hover:not(:disabled) {
+  border-color: var(--accent-line);
+}
+.dshw-board input[type='checkbox']:not(.dshwd-switch input):checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  animation: dshwk-check-pop .26s var(--ease-bounce);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.dshw-board input[type='checkbox']:not(.dshwd-switch input):checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--cta-text);
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(42deg);
+}
+.dshw-board input[type='checkbox']:not(.dshwd-switch input):disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+
+/* Modal polish: clean close button, borderless inner criteria textarea, inline field error */
+.dshw-board .dshwd-modal-close,
+.dshw-board .dshwd-modal-head > .dshwd-btn-ghost {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  border-radius: 6px;
+  color: var(--text-3);
+}
+.dshw-board .dshwd-modal-close:hover:not(:disabled),
+.dshw-board .dshwd-modal-head > .dshwd-btn-ghost:hover:not(:disabled) {
+  color: var(--text-1);
+  background: var(--bg-hover);
+}
+.dshw-board .dshwd-criteria-box {
+  transition: border-color .15s ease, background .15s ease;
+}
+.dshw-board .dshwd-criteria-box:focus-within {
+  border-color: var(--accent-line);
+  background: var(--bg-elevated);
+}
+.dshw-board .dshwd-criteria-box .dshwd-textarea {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  min-height: 60px;
+  box-shadow: none;
+}
+.dshw-board .dshwd-criteria-box .dshwd-textarea:focus,
+.dshw-board .dshwd-criteria-box .dshwd-textarea:focus-visible {
+  outline: none;
+  border: 0;
+  background: transparent;
+}
+.dshw-board .dshwd-field-err {
+  margin-top: -10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--err);
+}
+.dshw-board .dshwd-management .dshw-stage-body {
+  padding-bottom: 56px;
+}
+
 /* Spotlight hover cards (command output, notices, diff boxes, live panel) */
 .dshw-board .dshwd-cmd-row,
 .dshw-board .dshwd-diff-box,

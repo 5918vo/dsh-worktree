@@ -903,15 +903,15 @@ function Diff(props: StageProps) {
           h('span', { className: 'dshwd-mono' }, file.path),
           h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px' } },
             h('span', { className: 'dshwd-mono' }, `+${file.additions} -${file.deletions}`),
-            canFeedback
+            canFeedback && !open
               ? h('button', {
                 type: 'button',
-                className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+                className: 'dshwd-btn dshwd-btn-subtle dshwd-btn-mini',
                 onClick: () => {
-                  setReplyFile(open ? '' : file.path)
+                  setReplyFile(file.path)
                   setReplyText('')
                 },
-              }, open ? t.cancel : t.diffFeedbackBtn)
+              }, t.diffFeedbackBtn)
               : null)),
         open
           ? h('div', { className: 'dshwd-diff-feedback' },

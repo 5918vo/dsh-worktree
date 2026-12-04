@@ -193,10 +193,9 @@ export function AddProjectModal(props: AddProjectModalProps) {
     h('div', { className: 'dshwd-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.addProject },
       h('div', { className: 'dshwd-modal-head' },
         h('div', { className: 'dshwd-modal-title-group' },
-          h('div', { className: 'dshwd-modal-title' }, t.addProject),
-          h('span', { className: 'dshwd-modal-badge dshwd-mono' }, 'git repo')),
+          h('div', { className: 'dshwd-modal-title' }, t.addProject)),
         h('button', {
-          className: 'dshwd-btn dshwd-btn-ghost',
+          className: 'dshwd-btn dshwd-btn-ghost dshwd-modal-close',
           title: t.close,
           'aria-label': t.close,
           disabled: busy,
@@ -230,7 +229,7 @@ export function AddProjectModal(props: AddProjectModalProps) {
               onPointerDown: fromPointer,
               onClick: (e: any) => { if (e.detail === 0) void pick() },
             }, picking ? t.pickingDirectory : t.browse))),
-        fieldErrors.repoPath ? h('div', { className: 'dshwd-alert', role: 'alert' }, fieldErrors.repoPath) : null,
+        fieldErrors.repoPath ? h('div', { className: 'dshwd-field-err', role: 'alert' }, fieldErrors.repoPath) : null,
 
         h('label', { className: 'dshwd-field' },
           h('span', { className: 'dshwd-label' }, t.projectName),
@@ -257,11 +256,11 @@ export function AddProjectModal(props: AddProjectModalProps) {
         branches.status === 'error'
           ? h('div', { className: 'dshwd-hint dshwd-text-warn' }, branches.error === 'empty' ? t.notGitRepo : t.loadBranchesFailed)
           : null,
-        fieldErrors.baseBranch ? h('div', { className: 'dshwd-alert', role: 'alert' }, fieldErrors.baseBranch) : null,
+        fieldErrors.baseBranch ? h('div', { className: 'dshwd-field-err', role: 'alert' }, fieldErrors.baseBranch) : null,
         err ? h('div', { className: 'dshwd-alert', role: 'alert' }, err) : null),
 
       h('div', { className: 'dshwd-modal-foot' },
-        h('span', { className: 'dshwd-modal-foot-meta dshwd-mono' }, baseName(repoPath) || '—'),
+        h('span', { className: 'dshwd-modal-foot-meta dshwd-mono' }, baseName(repoPath)),
         h('div', { className: 'dshwd-modal-foot-actions' },
           h('button', { className: 'dshwd-btn', disabled: busy, onClick: props.onClose }, t.cancel),
           h('button', {

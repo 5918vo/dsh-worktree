@@ -857,9 +857,8 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
       h('div', { className: 'dshwd-modal dshwd-modal-sm' },
         h('div', { className: 'dshwd-modal-head' },
           h('div', { className: 'dshwd-modal-title-group' },
-            h('span', { className: 'dshwd-modal-title' }, 'Keyboard Shortcuts'),
-            h('span', { className: 'dshwd-modal-badge dshwd-mono' }, 'KINETIC')),
-          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost', 'aria-label': t.close, onClick: () => setShortcutsOpen(false) }, '×')),
+            h('span', { className: 'dshwd-modal-title' }, 'Keyboard Shortcuts')),
+          h('button', { type: 'button', className: 'dshwd-btn dshwd-btn-ghost dshwd-modal-close', 'aria-label': t.close, onClick: () => setShortcutsOpen(false) }, '×')),
         h('div', { className: 'dshwd-modal-body' },
           h('div', { className: 'dshwd-kbd-grid' },
             [
