@@ -238,8 +238,7 @@ export async function syncTaskBaseline(
   const res = await gitx.syncBaseIntoWorktree(ctx.gitPath, task.worktreePath, task.baseBranch, mode)
   if (res.ok) {
     ctx.previewCache.delete(task.id)
-    task.updatedAt = Date.now()
-    ctx.store.putTask(task)
+    ctx.store.patchTask(task.id, () => {})
     return { ok: true, mode }
   }
   return res

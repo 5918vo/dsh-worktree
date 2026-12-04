@@ -173,12 +173,11 @@ export async function runTaskSetup(ctx: RuntimeContext, id: string): Promise<Wor
     ? await runShellCommand(task.worktreePath, project.setupCommand)
     : undefined
 
-  const fresh = ctx.store.getTask(id) || task
-  if (copyOutcome.copied.length) fresh.copiedFiles = copyOutcome.copied
-  if (setupResult) fresh.setupResult = setupResult
-  fresh.updatedAt = Date.now()
-  ctx.store.putTask(fresh)
-  return fresh
+  const updated = ctx.store.patchTask(id, (fresh) => {
+    if (copyOutcome.copied.length) fresh.copiedFiles = copyOutcome.copied
+    if (setupResult) fresh.setupResult = setupResult
+  })
+  return updated || task
 }
 
 /** Run the project's verifyCommand inside a task worktree and record the result against HEAD. */
@@ -195,9 +194,8 @@ export async function runTaskVerify(ctx: RuntimeContext, id: string): Promise<Wo
   const result = await runShellCommand(task.worktreePath, cmd)
   const verify: TaskVerifyResult = { ...result, headSha }
 
-  const fresh = ctx.store.getTask(id) || task
-  fresh.lastVerify = verify
-  fresh.updatedAt = Date.now()
-  ctx.store.putTask(fresh)
-  return fresh
+  const updated = ctx.store.patchTask(id, (fresh) => {
+    fresh.lastVerify = verify
+  })
+  return updated || task
 }

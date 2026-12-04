@@ -142,3 +142,92 @@ export async function dirtyFiles(gitPath: string, dir: string, includeUntracked 
   }
   return out
 }
+
+export interface BranchRefInfo {
+  sha: string
+  /** Unix epoch seconds of the tip commit, or null. */
+  commitTime: number | null
+}
+
+/**
+ * Fetch every local branch's name, tip SHA, and committer timestamp in one
+ * `git for-each-ref` call. Replaces N × (branchExists + revParse + commitTime).
+ */
+export async function listBranchRefs(gitPath: string, dir: string): Promise<Map<string, BranchRefInfo>> {
+  const map = new Map<string, BranchRefInfo>()
+  const r = await tryRun(gitPath, dir, [
+    'for-each-ref',
+    '--format=%(refname:short)%09%(objectname)%09%(committerdate:unix)',
+    'refs/heads',
+  ])
+  if (!r) return map
+  for (const line of r.stdout.split('\n')) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    const [name, sha, ct] = trimmed.split('\t')
+    if (!name || !sha) continue
+    const sec = Number.parseInt(ct || '', 10)
+    map.set(name, { sha, commitTime: Number.isFinite(sec) ? sec : null })
+  }
+  return map
+}
+
+/**
+ * Combined current branch + dirty file count in one `git status --porcelain=v1 -b`
+ * call, halving process spawns per worktree / repo snapshot.
+ */
+export async function quickStatus(
+  gitPath: string,
+  dir: string,
+  includeUntracked = true,
+): Promise<{ branch: string | null; dirtyCount: number }> {
+  const args = ['status', '--porcelain=v1', '-b']
+  if (!includeUntracked) args.push('--untracked-files=no')
+  const r = await tryRun(gitPath, dir, args)
+  if (!r) return { branch: null, dirtyCount: 0 }
+  const lines = r.stdout.split('\n').filter((l) => l.length > 0)
+  let branch: string | null = null
+  let dirtyCount = 0
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!
+    if (i === 0 && line.startsWith('## ')) {
+      const head = line.slice(3).trim()
+      if (head.startsWith('HEAD (') || head === 'HEAD') {
+        branch = null
+      } else if (head.startsWith('No commits yet on ')) {
+        branch = head.slice('No commits yet on '.length).split('...')[0]!.trim() || null
+      } else {
+        branch = head.split('...')[0]!.trim() || null
+      }
+      continue
+    }
+    if (line.trim().length > 0) dirtyCount += 1
+  }
+  return { branch, dirtyCount }
+}
+
+/**
+ * Combined ahead count, recent commits (up to `limit`), and latest commit
+ * timestamp in one `git log` invocation.
+ */
+export async function aheadLog(
+  gitPath: string,
+  dir: string,
+  range: string,
+  limit = 20,
+): Promise<{ ahead: number; commits: Array<{ hash: string; subject: string }>; lastCommitAt: number | null }> {
+  const r = await tryRun(gitPath, dir, ['log', '--format=%H%x09%ct%x09%s', range])
+  if (!r || !r.stdout.trim()) return { ahead: 0, commits: [], lastCommitAt: null }
+  const lines = r.stdout.split('\n').filter((l) => l.trim().length > 0)
+  const commits: Array<{ hash: string; subject: string }> = []
+  let lastCommitAt: number | null = null
+  for (let i = 0; i < lines.length && i < limit; i += 1) {
+    const [hash, ct, ...rest] = lines[i]!.split('\t')
+    if (i === 0) {
+      const sec = Number.parseInt(ct || '', 10)
+      if (Number.isFinite(sec)) lastCommitAt = sec * 1000
+    }
+    if (hash) commits.push({ hash, subject: rest.join('\t') })
+  }
+  return { ahead: lines.length, commits, lastCommitAt }
+}

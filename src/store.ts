@@ -1218,6 +1218,23 @@ export class Store {
     })
   }
 
+  /**
+   * Atomically refresh, mutate one task record, and persist under the store
+   * lock. Use this after long-running async work (setup / verify / git sync)
+   * so concurrent edits from another window are never clobbered.
+   */
+  patchTask(id: string, mutator: (task: WorktreeTask) => void): WorktreeTask | null {
+    return this.withLock(() => {
+      this.refreshTasks()
+      const task = this.tasks.get(id)
+      if (!task) return null
+      mutator(task)
+      task.updatedAt = Date.now()
+      this.saveTasks()
+      return task
+    })
+  }
+
   // ---- misc ----
 
   listRecents(): string[] {

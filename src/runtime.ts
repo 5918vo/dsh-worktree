@@ -48,6 +48,7 @@ export class Runtime {
   private readonly ctx: RuntimeContext
   readonly gitPath: string
   private envInfo: { gitVersion: string | null; mergeTreeSupported: boolean; longPaths: boolean | null } | null = null
+  private inflightProjectViews = new Map<string, Promise<ProjectView[]>>()
 
   constructor(deps: {
     store: Store
@@ -183,7 +184,14 @@ export class Runtime {
   }
 
   projectViews(opts: { includeArchived?: boolean } = {}): Promise<ProjectView[]> {
-    return projectViews(this.ctx, opts)
+    const key = opts.includeArchived ? 'all' : 'active'
+    const existing = this.inflightProjectViews.get(key)
+    if (existing) return existing
+    const pending = projectViews(this.ctx, opts).finally(() => {
+      if (this.inflightProjectViews.get(key) === pending) this.inflightProjectViews.delete(key)
+    })
+    this.inflightProjectViews.set(key, pending)
+    return pending
   }
 
   // ---- acceptance criteria library ----

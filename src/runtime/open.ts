@@ -19,6 +19,8 @@ export function isOpenTarget(value: unknown): value is OpenTarget {
   return value === 'explorer' || value === 'terminal' || value === 'editor'
 }
 
+const SAFE_EDITOR_RE = /^[a-zA-Z0-9._\\/: -]{1,128}$/
+
 /** Pure command builder for each platform so launching logic is unit-testable. */
 export function buildOpenSpec(
   worktreePath: string,
@@ -28,6 +30,9 @@ export function buildOpenSpec(
 ): OpenLaunchSpec {
   const editor = String(editorCommand || 'code').trim() || 'code'
   if (target === 'editor') {
+    if (!SAFE_EDITOR_RE.test(editor)) {
+      throw new TaskError('编辑器命令包含不允许的特殊字符', 400)
+    }
     return { command: editor, args: [worktreePath], shell: platform === 'win32' }
   }
   if (target === 'explorer') {

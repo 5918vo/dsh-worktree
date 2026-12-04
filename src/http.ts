@@ -19,30 +19,44 @@ function header(req: any, name: string): string | undefined {
   return Array.isArray(v) ? v[0] : v
 }
 
-function readJson(req: any): Promise<any> {
+function readJson(req: any): Promise<Record<string, any>> {
   return new Promise((resolve, reject) => {
+    let settled = false
+    const fail = (err: Error & { status?: number }) => {
+      if (settled) return
+      settled = true
+      reject(err)
+    }
     const type = String(header(req, 'content-type') || '').toLowerCase()
     if (!type.includes('application/json')) {
-      reject(Object.assign(new Error('请求需要 application/json'), { status: 415 }))
+      fail(Object.assign(new Error('请求需要 application/json'), { status: 415 }))
       return
     }
     let size = 0
     const chunks: Buffer[] = []
     req.on('data', (c: Buffer) => {
+      if (settled) return
       size += c.length
       if (size > MAX_BODY) {
-        reject(Object.assign(new Error('请求体过大'), { status: 413 }))
+        fail(Object.assign(new Error('请求体过大'), { status: 413 }))
         req.destroy()
       } else chunks.push(c)
     })
     req.on('end', () => {
+      if (settled) return
       try {
-        resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {})
+        const parsed = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          fail(Object.assign(new Error('请求体必须是 JSON 对象'), { status: 400 }))
+          return
+        }
+        settled = true
+        resolve(parsed)
       } catch {
-        reject(Object.assign(new Error('请求体不是合法 JSON'), { status: 400 }))
+        fail(Object.assign(new Error('请求体不是合法 JSON'), { status: 400 }))
       }
     })
-    req.on('error', reject)
+    req.on('error', (err: any) => fail(err))
   })
 }
 
@@ -275,41 +289,30 @@ export function registerHttp(app: App): () => void {
     }
   })
 
-  route('projects/cleanup-merged', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const result = await app.runtime.cleanupMerged(String(body.id || ''), { deleteBranch: body.deleteBranch === true })
-      send(res, 200, { ok: true, ...result })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
+  const postJson = (path: string, fn: (body: Record<string, any>, req: any) => Promise<unknown> | unknown) => {
+    route(path, 'POST', async (req, res) => {
+      requireToken(req)
+      const body = await readJson(req)
+      send(res, 200, await fn(body, req))
+    })
+  }
+
+  postJson('projects/cleanup-merged', async (body) => ({
+    ok: true,
+    ...(await app.runtime.cleanupMerged(String(body.id || ''), { deleteBranch: body.deleteBranch === true })),
+  }))
 
   route('projects/orphans', 'GET', async (req, res) => {
     requireToken(req)
-    try {
-      const orphans = await app.runtime.scanOrphans(q(req, 'id'))
-      send(res, 200, { orphans })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
+    send(res, 200, { orphans: await app.runtime.scanOrphans(q(req, 'id')) })
   })
 
-  route('projects/prune-orphans', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const paths = Array.isArray(body.paths) ? body.paths.map(String) : undefined
-      const result = await app.runtime.pruneOrphans(String(body.id || ''), { paths })
-      send(res, 200, { ok: true, ...result })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
+  postJson('projects/prune-orphans', async (body) => ({
+    ok: true,
+    ...(await app.runtime.pruneOrphans(String(body.id || ''), {
+      paths: Array.isArray(body.paths) ? body.paths.map(String) : undefined,
+    })),
+  }))
 
   route('tasks', 'GET', async (req, res) => {
     requireToken(req)
@@ -509,66 +512,35 @@ export function registerHttp(app: App): () => void {
   act('pin', async (id, body) => app.runtime.setTaskPinned(id, body.pinned === true))
   act('setup', async (id) => app.runtime.runSetup(id))
   act('verify', async (id) => app.runtime.runVerify(id))
-  route('task/open', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const result = await app.runtime.openWorktree(
-        String(body.id || ''),
-        String(body.target || '') as any,
-        body.editor ? String(body.editor) : undefined,
-      )
-      send(res, 200, result)
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-  route('task/push', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const result = await app.runtime.push(String(body.id || ''), {
-        remote: body.remote ? String(body.remote) : undefined,
-        forceWithLease: body.forceWithLease === true,
-      })
-      send(res, 200, { ok: true, ...result })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-  route('task/pr', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const result = await app.runtime.createPr(String(body.id || ''), {
-        title: body.title ? String(body.title) : undefined,
-        body: body.body ? String(body.body) : undefined,
-        draft: body.draft === true,
-        remote: body.remote ? String(body.remote) : undefined,
-        pushFirst: body.pushFirst !== false,
-      })
-      send(res, 200, { ok: true, ...result })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
-  })
-  route('task/sync', 'POST', async (req, res) => {
-    requireToken(req)
-    const body = await readJson(req)
-    try {
-      const id = String(body.id || '')
-      const mode = body.mode === 'rebase' ? 'rebase' : 'merge'
-      const result = await app.runtime.syncBaseline(id, mode)
-      const task = app.store.getTask(id)
-      const view = task ? await app.runtime.view(task) : null
-      send(res, 200, { ...result, view })
-    } catch (error) {
-      if (error instanceof TaskError) return send(res, error.status, { error: error.message, code: error.code })
-      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
-    }
+  postJson('task/open', (body) => app.runtime.openWorktree(
+    String(body.id || ''),
+    String(body.target || '') as any,
+    body.editor ? String(body.editor) : undefined,
+  ))
+  postJson('task/push', async (body) => ({
+    ok: true,
+    ...(await app.runtime.push(String(body.id || ''), {
+      remote: body.remote ? String(body.remote) : undefined,
+      forceWithLease: body.forceWithLease === true,
+    })),
+  }))
+  postJson('task/pr', async (body) => ({
+    ok: true,
+    ...(await app.runtime.createPr(String(body.id || ''), {
+      title: body.title ? String(body.title) : undefined,
+      body: body.body ? String(body.body) : undefined,
+      draft: body.draft === true,
+      remote: body.remote ? String(body.remote) : undefined,
+      pushFirst: body.pushFirst !== false,
+    })),
+  }))
+  postJson('task/sync', async (body) => {
+    const id = String(body.id || '')
+    const mode = body.mode === 'rebase' ? 'rebase' : 'merge'
+    const result = await app.runtime.syncBaseline(id, mode)
+    const task = app.store.getTask(id)
+    const view = task ? await app.runtime.view(task) : null
+    return { ...result, view }
   })
   // Build the patch from keys the body really carries: a blanket `{tags,
   // priority, notes}` with undefined values would otherwise clear fields.
@@ -593,6 +565,9 @@ export function registerHttp(app: App): () => void {
           if (!fn) return send(res, 405, { error: 'method-not-allowed' })
           await fn(req, res)
         } catch (error: any) {
+          if (error instanceof TaskError) {
+            return send(res, error.status, { error: error.message, ...(error.code ? { code: error.code } : {}) })
+          }
           send(res, error?.status || 500, { error: error?.code || 'internal', message: error instanceof Error ? error.message : String(error) })
         }
       },

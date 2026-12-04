@@ -25,6 +25,7 @@ import {
 import { isExternalWorktreeDir, worktreeProjectSegment } from '../worktree-layout.js'
 import { copyProjectFiles, normalizeCopyFiles, runShellCommand } from './setup.js'
 import { cleanupTask } from './lifecycle.js'
+import { computeSnapshot, createRepoSnapshotCache } from './snapshot.js'
 import { repoKey } from './types.js'
 
 /** One-line reason for a failed filesystem/git call, for user-facing errors. */
@@ -216,7 +217,8 @@ async function ensureProject(ctx: RuntimeContext, input: PublishInput): Promise<
 
 export async function taskViews(ctx: RuntimeContext, opts: { includeArchived?: boolean } = {}): Promise<TaskView[]> {
   const tasks = ctx.store.listTasks().filter((t) => opts.includeArchived || !t.archivedAt)
-  return Promise.all(tasks.map(async (task) => ({ task, snapshot: await ctx.snapshot(task) })))
+  const repoCache = createRepoSnapshotCache()
+  return Promise.all(tasks.map(async (task) => ({ task, snapshot: await computeSnapshot(ctx, task, repoCache) })))
 }
 
 /**
