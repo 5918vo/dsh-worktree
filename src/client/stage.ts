@@ -43,6 +43,16 @@ export interface StageProps {
   onSaveMeta?: (patch: { tags?: string[]; priority?: string; notes?: string }) => Promise<void>
   /** A metadata write is in flight; the editors stay disabled. */
   metaBusy?: boolean
+  /** Project-configured setup command, if any. */
+  projectSetupCommand?: string
+  /** Project-configured verification command, if any. */
+  projectVerifyCommand?: string
+  /** Re-run worktree setup (copy files + setupCommand). */
+  onRunSetup?: () => void
+  /** Run the project's verification command in the worktree. */
+  onRunVerify?: () => void
+  /** Busy action id when setup or verify is running. */
+  commandBusy?: string
   entries: TimelineEntry[]
   entriesReady: boolean
   /** Raw session projections `values` for the selected session, when available. */
@@ -281,6 +291,7 @@ function Overview(props: StageProps) {
     // Acceptance first: what "done" means, then what the work is about, then
     // the task's own metadata and history.
     h(AcceptanceSection, props),
+    h(TaskCommandsSection, props),
     h('section', { className: 'dshwd-block' },
       h('div', { className: 'dshwd-block-label' }, t.taskDescription),
       h('div', { className: 'dshwd-prose' }, props.taskView.task.description || '—')),
@@ -353,6 +364,77 @@ function AcceptanceSection(props: StageProps) {
           h('span', null, item.text)))))
       : h('div', { className: 'dshwd-hint' }, t.boardNoCriteria),
     hint ? h('div', { className: 'dshwd-hint', style: { marginTop: '6px' } }, hint) : null)
+}
+
+/** Worktree setup & verification status, collapsible output log, and re-run buttons. */
+function TaskCommandsSection(props: StageProps) {
+  const { t } = props
+  const task = props.taskView.task
+  const cleaned = props.taskView.snapshot.status === 'cleaned'
+  const copied = Array.isArray(task.copiedFiles) ? task.copiedFiles : []
+  const setup = task.setupResult
+  const verify = task.lastVerify
+  const hasSetup = !!setup || copied.length > 0 || !!props.projectSetupCommand
+  const hasVerify = !!verify || !!props.projectVerifyCommand
+  if (!hasSetup && !hasVerify) return null
+
+  const headSha = props.headSha || ''
+  const verifyStale = !!(verify && verify.status === 'ok' && headSha && verify.headSha && verify.headSha !== headSha)
+
+  return h('section', { className: 'dshwd-block dshwd-commands' },
+    h('div', { className: 'dshwd-block-head' },
+      h('div', { className: 'dshwd-block-label' }, t.taskCommands),
+      h('div', { className: 'dshwd-block-actions' },
+        !cleaned && props.onRunSetup && hasSetup
+          ? h('button', {
+            type: 'button',
+            className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+            disabled: !!props.commandBusy,
+            onClick: props.onRunSetup,
+          }, props.commandBusy === 'setup' ? t.taskSetupRunning : t.taskSetupRun)
+          : null,
+        !cleaned && props.onRunVerify && props.projectVerifyCommand
+          ? h('button', {
+            type: 'button',
+            className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+            disabled: !!props.commandBusy,
+            onClick: props.onRunVerify,
+          }, props.commandBusy === 'verify' ? t.taskVerifyRunning : t.taskVerifyRun)
+          : null)),
+    copied.length
+      ? h('div', { className: 'dshwd-hint', style: { marginBottom: '6px' } },
+        t.taskCopiedFiles + ' ' + copied.join(', '))
+      : null,
+    setup
+      ? h('div', { className: 'dshwd-cmd-row' },
+        h('div', { className: 'dshwd-cmd-head' },
+          h('span', { className: 'dshwd-chip dshwd-chip-sm ' + (setup.status === 'ok' ? 'dshwd-ok' : 'dshwd-err') },
+            setup.status === 'ok' ? t.taskSetupOk : t.taskSetupFailed),
+          h('code', { className: 'dshwd-mono', style: { fontSize: '11.5px' } }, setup.command),
+          h('span', { className: 'dshwd-hint' }, relTime(setup.at, t))),
+        setup.output
+          ? h('details', { className: 'dshwd-cmd-log', open: setup.status !== 'ok' },
+            h('summary', { className: 'dshwd-hint' }, t.taskCommandOutput),
+            h('pre', { className: 'dshwd-cmd-pre dshwd-mono' }, setup.output))
+          : null)
+      : null,
+    verify
+      ? h('div', { className: 'dshwd-cmd-row' },
+        h('div', { className: 'dshwd-cmd-head' },
+          h('span', {
+            className: 'dshwd-chip dshwd-chip-sm ' + (verify.status !== 'ok' ? 'dshwd-err' : verifyStale ? 'dshwd-warn' : 'dshwd-ok'),
+          }, verify.status !== 'ok' ? t.taskVerifyFailed : verifyStale ? t.taskVerifyStale : t.taskVerifyPassed),
+          h('code', { className: 'dshwd-mono', style: { fontSize: '11.5px' } }, verify.command),
+          verify.headSha ? h('span', { className: 'dshwd-mono dshwd-hint' }, shortSha(verify.headSha)) : null,
+          h('span', { className: 'dshwd-hint' }, relTime(verify.at, t))),
+        verify.output
+          ? h('details', { className: 'dshwd-cmd-log', open: verify.status !== 'ok' },
+            h('summary', { className: 'dshwd-hint' }, t.taskCommandOutput),
+            h('pre', { className: 'dshwd-cmd-pre dshwd-mono' }, verify.output))
+          : null)
+      : props.projectVerifyCommand
+        ? h('div', { className: 'dshwd-hint' }, t.taskVerifyNeverRun)
+        : null)
 }
 
 /**

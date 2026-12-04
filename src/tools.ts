@@ -150,7 +150,7 @@ export function registerTools(app: App): () => void {
         type: 'object',
         properties: {
           id: { type: 'string', description: 'Task id from worktree_tasks.' },
-          action: { type: 'string', enum: ['checkout', 'back', 'merge', 'merge-preflight', 'cleanup', 'archive', 'unarchive', 'pin', 'unpin', 'meta', 'delete'], description: 'Operation.' },
+          action: { type: 'string', enum: ['checkout', 'back', 'merge', 'merge-preflight', 'cleanup', 'archive', 'unarchive', 'pin', 'unpin', 'meta', 'setup', 'verify', 'delete'], description: 'Operation.' },
           force: { type: 'boolean', description: 'For cleanup: remove even with uncommitted changes.' },
           delete_branch: { type: 'boolean', description: 'For cleanup: also delete the task branch.' },
           force_delete_branch: { type: 'boolean', description: 'For cleanup: delete an unmerged branch (data loss).' },
@@ -214,6 +214,11 @@ export function registerTools(app: App): () => void {
           }
           if (action === 'archive') return clean({ ok: true, task: brief(await app.runtime.view(await app.runtime.archive(id))) })
           if (action === 'unarchive') return clean({ ok: true, task: brief(await app.runtime.view(app.runtime.unarchive(id))) })
+          if (action === 'setup') return clean({ ok: true, task: brief(await app.runtime.view(await app.runtime.runSetup(id))) })
+          if (action === 'verify') {
+            const verified = await app.runtime.runVerify(id)
+            return clean({ ok: true, task: brief(await app.runtime.view(verified)), verify: verified.lastVerify || null })
+          }
           if (action === 'delete') {
             await app.runtime.delete(id)
             return clean({ ok: true })

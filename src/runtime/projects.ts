@@ -23,6 +23,7 @@ import {
   withRepoLock,
 } from './types.js'
 import { isExternalWorktreeDir, worktreeProjectSegment } from '../worktree-layout.js'
+import { copyProjectFiles, normalizeCopyFiles, runShellCommand } from './setup.js'
 
 /** One-line reason for a failed filesystem/git call, for user-facing errors. */
 function describeError(error: unknown): string {
@@ -63,7 +64,16 @@ export async function addProject(ctx: RuntimeContext, input: AddProjectInput): P
 export async function updateProject(
   ctx: RuntimeContext,
   id: string,
-  patch: { name?: string; baseBranch?: string; dirName?: string; branchPrefix?: string; mergeGate?: 'off' | 'criteria' },
+  patch: {
+    name?: string
+    baseBranch?: string
+    dirName?: string
+    branchPrefix?: string
+    mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
+    copyFiles?: string[] | string
+    setupCommand?: string
+    verifyCommand?: string
+  },
 ): Promise<Project> {
   const project = ctx.store.getProject(id)
   if (!project) throw new TaskError(`项目不存在：${id}`, 404)
@@ -76,8 +86,25 @@ export async function updateProject(
   if (typeof patch.dirName === 'string') project.dirName = patch.dirName.trim() || undefined
   if (typeof patch.branchPrefix === 'string') project.branchPrefix = patch.branchPrefix.trim() || undefined
   if (patch.mergeGate !== undefined) {
-    if (patch.mergeGate !== 'off' && patch.mergeGate !== 'criteria') throw new TaskError('合并门禁取值无效', 400)
+    if (patch.mergeGate !== 'off' && patch.mergeGate !== 'criteria' && patch.mergeGate !== 'verify' && patch.mergeGate !== 'both') {
+      throw new TaskError('合并门禁取值无效', 400)
+    }
     project.mergeGate = patch.mergeGate
+  }
+  if (patch.copyFiles !== undefined) {
+    const files = normalizeCopyFiles(patch.copyFiles)
+    if (files.length) project.copyFiles = files
+    else delete project.copyFiles
+  }
+  if (typeof patch.setupCommand === 'string') {
+    const cmd = patch.setupCommand.trim()
+    if (cmd) project.setupCommand = cmd
+    else delete project.setupCommand
+  }
+  if (typeof patch.verifyCommand === 'string') {
+    const cmd = patch.verifyCommand.trim()
+    if (cmd) project.verifyCommand = cmd
+    else delete project.verifyCommand
   }
   ctx.store.putProject(project)
   return project
@@ -370,6 +397,16 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
   // Only an in-repo worktree can show up as untracked in the main repo.
   if (!external) await gitx.ensureExclude(ctx.gitPath, repoPath, eff.dirName)
 
+  // Worktree initialization: copy whitelisted local files (e.g. .env) and run
+  // the optional project setup command. Setup failures are recorded on the task
+  // rather than aborting publish, so the user can inspect logs and retry.
+  const copyOutcome = project.copyFiles?.length
+    ? await copyProjectFiles(repoPath, worktreePath, project.copyFiles)
+    : { copied: [], skipped: [] }
+  const setupResult = project.setupCommand
+    ? await runShellCommand(worktreePath, project.setupCommand)
+    : undefined
+
   const now = Date.now()
   const task: WorktreeTask = {
     id,
@@ -382,6 +419,8 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
     worktreePath,
     ...(tags.length ? { tags } : {}),
     ...(priority && priority !== 'normal' ? { priority } : {}),
+    ...(copyOutcome.copied.length ? { copiedFiles: copyOutcome.copied } : {}),
+    ...(setupResult ? { setupResult } : {}),
     sessionId: null,
     firstPrompt: '',
     startOnBind: input.start !== false && input.autoBind !== false,

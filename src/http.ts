@@ -249,7 +249,10 @@ export function registerHttp(app: App): () => void {
         baseBranch: body.baseBranch === undefined ? undefined : String(body.baseBranch),
         dirName: body.dirName === undefined ? undefined : String(body.dirName),
         branchPrefix: body.branchPrefix === undefined ? undefined : String(body.branchPrefix),
-        mergeGate: body.mergeGate === undefined ? undefined : String(body.mergeGate) as 'off' | 'criteria',
+        mergeGate: body.mergeGate === undefined ? undefined : String(body.mergeGate) as 'off' | 'criteria' | 'verify' | 'both',
+        copyFiles: body.copyFiles === undefined ? undefined : body.copyFiles,
+        setupCommand: body.setupCommand === undefined ? undefined : String(body.setupCommand),
+        verifyCommand: body.verifyCommand === undefined ? undefined : String(body.verifyCommand),
       })
       send(res, 200, { project })
     } catch (error) {
@@ -466,6 +469,8 @@ export function registerHttp(app: App): () => void {
   act('unarchive', async (id) => app.runtime.unarchive(id))
   act('criteria', async (id, body) => app.runtime.setCriterionChecked(id, String(body.text || ''), body.checked === true))
   act('pin', async (id, body) => app.runtime.setTaskPinned(id, body.pinned === true))
+  act('setup', async (id) => app.runtime.runSetup(id))
+  act('verify', async (id) => app.runtime.runVerify(id))
   // Build the patch from keys the body really carries: a blanket `{tags,
   // priority, notes}` with undefined values would otherwise clear fields.
   act('meta', async (id, body) => {

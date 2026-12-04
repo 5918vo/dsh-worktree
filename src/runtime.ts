@@ -13,6 +13,7 @@ import { taskDiff } from './runtime/diff.js'
 import { archiveTask, bindTask, cleanupTask, deleteTask, setCriterionChecked as setCriterionCheckedTask, unarchiveTask, unbindTaskBySession } from './runtime/lifecycle.js'
 import { mergePreflight, mergePreview, mergeTask, reconcilePendingOps, restoreAfterMerge } from './runtime/merge.js'
 import { addProject, deleteProject, projectViews, publishTask, taskViews, updateProject } from './runtime/projects.js'
+import { runTaskSetup, runTaskVerify } from './runtime/setup.js'
 import { applyStash, backPreflight, backTask, checkoutPreflight, checkoutTask, dropStash, migrateLegacyStashes, stashDiff } from './runtime/review.js'
 import { computeSnapshot, statusOf } from './runtime/snapshot.js'
 import {
@@ -135,8 +136,28 @@ export class Runtime {
     return addProject(this.ctx, input)
   }
 
-  updateProject(id: string, patch: { name?: string; baseBranch?: string; dirName?: string; branchPrefix?: string; mergeGate?: 'off' | 'criteria' }): Promise<Project> {
+  updateProject(
+    id: string,
+    patch: {
+      name?: string
+      baseBranch?: string
+      dirName?: string
+      branchPrefix?: string
+      mergeGate?: 'off' | 'criteria' | 'verify' | 'both'
+      copyFiles?: string[] | string
+      setupCommand?: string
+      verifyCommand?: string
+    },
+  ): Promise<Project> {
     return updateProject(this.ctx, id, patch)
+  }
+
+  runSetup(id: string): Promise<WorktreeTask> {
+    return runTaskSetup(this.ctx, id)
+  }
+
+  runVerify(id: string): Promise<WorktreeTask> {
+    return runTaskVerify(this.ctx, id)
   }
 
   deleteProject(id: string, opts: { withTasks?: boolean; withWorktrees?: boolean }): Promise<{ deletedTasks: number; deletedWorktrees: number }> {

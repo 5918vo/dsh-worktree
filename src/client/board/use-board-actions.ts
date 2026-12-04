@@ -484,12 +484,44 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     }
   }
 
+  async function runSetup() {
+    if (!selectedTask || busy) return
+    setBusy('setup')
+    try {
+      const res = await post('task/setup', { id: selectedTask.task.id })
+      const ok = !res?.view?.task?.setupResult || res.view.task.setupResult.status === 'ok'
+      say(ok ? t.taskSetupOk : t.taskSetupFailed, !ok)
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
+  async function runVerify() {
+    if (!selectedTask || busy) return
+    setBusy('verify')
+    try {
+      const res = await post('task/verify', { id: selectedTask.task.id })
+      const ok = res?.view?.task?.lastVerify?.status === 'ok'
+      say(ok ? t.taskVerifyPassed : t.taskVerifyFailed, !ok)
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+      void refresh()
+    }
+  }
+
   return {
     runAction,
     runCriterion,
     runCopyReport,
     runDownloadReport,
     runSaveMeta,
+    runSetup,
+    runVerify,
     runCleanup,
     runDeleteTask,
     runMergeRestore,

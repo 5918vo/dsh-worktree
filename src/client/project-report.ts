@@ -71,7 +71,11 @@ export function buildProjectReport(input: ProjectReportInput): string {
   lines.push(`- ${t.projectReportProject}: ${mdInline(project.name || '—')}`)
   lines.push(`- ${t.projectReportRepo}: ${mdCodeCell(project.repoPath || '—')}`)
   lines.push(`- ${t.projectReportBase}: ${mdCodeCell(project.baseBranch || '—')}`)
-  lines.push(`- ${t.projectReportMergeGate}: ${mdInline(project.mergeGate === 'criteria' ? t.mergeGateCriteria : t.mergeGateOff)}`)
+  const gateLabel = project.mergeGate === 'criteria' ? t.mergeGateCriteria
+    : project.mergeGate === 'verify' ? t.mergeGateVerify
+      : project.mergeGate === 'both' ? t.mergeGateBoth
+        : t.mergeGateOff
+  lines.push(`- ${t.projectReportMergeGate}: ${mdInline(gateLabel)}`)
   lines.push(`- ${t.projectReportGeneratedAt}: ${reportTimestamp(now)}`)
   lines.push('')
 

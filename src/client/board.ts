@@ -650,6 +650,11 @@ export function WorkbenchBoardPage(props: WorkbenchBoardPageProps) {
           onToggleCriterion: actions.runCriterion,
           onSaveMeta: actions.runSaveMeta,
           metaBusy: !!busy,
+          projectSetupCommand: projectOfTask.project.setupCommand,
+          projectVerifyCommand: projectOfTask.project.verifyCommand,
+          onRunSetup: actions.runSetup,
+          onRunVerify: actions.runVerify,
+          commandBusy: busy,
           onCopyReport: actions.runCopyReport,
           onDownloadReport: actions.runDownloadReport,
           // Any in-flight action freezes the snapshot the report would read.

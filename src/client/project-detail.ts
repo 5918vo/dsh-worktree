@@ -18,8 +18,10 @@ export function ProjectDetail(props: any) {
     const [baseBranch, setBaseBranch] = React.useState(project.baseBranch || '')
     const [dirName, setDirName] = React.useState(project.dirName || '')
     const [branchPrefix, setBranchPrefix] = React.useState(project.branchPrefix || '')
-    // Opt-in gate: only an explicit 'criteria' blocks merges; absent means off.
-    const [mergeGateOn, setMergeGateOn] = React.useState(project.mergeGate === 'criteria')
+    const [mergeGate, setMergeGate] = React.useState(project.mergeGate || 'off')
+    const [copyFilesText, setCopyFilesText] = React.useState(Array.isArray(project.copyFiles) ? project.copyFiles.join('\n') : '')
+    const [setupCommand, setSetupCommand] = React.useState(project.setupCommand || '')
+    const [verifyCommand, setVerifyCommand] = React.useState(project.verifyCommand || '')
     const branches = useBranchInfo(project.repoPath)
     const [deleteTarget, setDeleteTarget] = React.useState(null as { id: string; name: string; baseBranch: string; total: number } | null)
     const [withTasks, setWithTasks] = React.useState(false)
@@ -91,7 +93,10 @@ export function ProjectDetail(props: any) {
           baseBranch,
           dirName,
           branchPrefix,
-          mergeGate: mergeGateOn ? 'criteria' : 'off',
+          mergeGate,
+          copyFiles: copyFilesText,
+          setupCommand,
+          verifyCommand,
         })
         setMsg(t.saved)
         if (saveTimer.current) window.clearTimeout(saveTimer.current)
@@ -371,14 +376,52 @@ export function ProjectDetail(props: any) {
                   }),
                   h('div', { className: 'dshw-hint' }, t.worktreeDirHint))),
               h('div', { className: 'dshw-form-row' },
-                h('div', { className: 'dshw-form-label' }, t.mergeGate),
+                h('label', { htmlFor: 'dshw-project-copy-files' }, t.projectCopyFiles),
                 h('div', null,
-                  h(Checkbox, {
-                    className: 'dshw-check',
-                    checked: mergeGateOn,
-                    onChange: (next: boolean) => setMergeGateOn(next),
-                    label: h('span', { className: 'dshw-check-copy' }, t.mergeGateCriteria),
+                  h('textarea', {
+                    id: 'dshw-project-copy-files',
+                    className: 'dshw-input dshw-mono',
+                    rows: 3,
+                    value: copyFilesText,
+                    placeholder: '.env\n.env.local',
+                    onChange: (e: any) => setCopyFilesText(e.target.value),
                   }),
+                  h('div', { className: 'dshw-hint' }, t.projectCopyFilesHint))),
+              h('div', { className: 'dshw-form-row' },
+                h('label', { htmlFor: 'dshw-project-setup-cmd' }, t.projectSetupCommand),
+                h('div', null,
+                  h('input', {
+                    id: 'dshw-project-setup-cmd',
+                    className: 'dshw-input dshw-mono',
+                    value: setupCommand,
+                    placeholder: 'npm ci',
+                    onChange: (e: any) => setSetupCommand(e.target.value),
+                  }),
+                  h('div', { className: 'dshw-hint' }, t.projectSetupCommandHint))),
+              h('div', { className: 'dshw-form-row' },
+                h('label', { htmlFor: 'dshw-project-verify-cmd' }, t.projectVerifyCommand),
+                h('div', null,
+                  h('input', {
+                    id: 'dshw-project-verify-cmd',
+                    className: 'dshw-input dshw-mono',
+                    value: verifyCommand,
+                    placeholder: 'npm test',
+                    onChange: (e: any) => setVerifyCommand(e.target.value),
+                  }),
+                  h('div', { className: 'dshw-hint' }, t.projectVerifyCommandHint))),
+              h('div', { className: 'dshw-form-row' },
+                h('label', { htmlFor: 'dshw-project-merge-gate' }, t.mergeGate),
+                h('div', null,
+                  h('select', {
+                    id: 'dshw-project-merge-gate',
+                    className: 'dshw-input',
+                    value: mergeGate,
+                    onChange: (e: any) => setMergeGate(e.target.value),
+                  },
+                    h('option', { value: 'off' }, t.mergeGateOff),
+                    h('option', { value: 'criteria' }, t.mergeGateCriteria),
+                    h('option', { value: 'verify' }, t.mergeGateVerify),
+                    h('option', { value: 'both' }, t.mergeGateBoth)),
                   h('div', { className: 'dshw-hint' }, t.mergeGateHint)))),
             h('div', { className: 'dshw-form-foot' },
               h(Btn, { variant: 'primary', type: 'submit', disabled: busy !== '' }, busy === 'save' ? h(Spinner) : null, busy === 'save' ? t.saving : t.save),

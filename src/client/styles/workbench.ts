@@ -412,6 +412,11 @@ export const WORKBENCH_CSS = `
    swallows its buttons. Let the row size to its content instead; with a single
    row the grid still stretches it to the pane. */
 .dshw-board .dshwd-management .dshw-detail-inner.dshw-stage-grid .dshw-stage { min-height: auto; }
+/* ---------- worktree setup & verify command output -------------------------- */
+.dshw-board .dshwd-cmd-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-elevated); margin-top: 6px; }
+.dshw-board .dshwd-cmd-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dshw-board .dshwd-cmd-log summary { cursor: pointer; user-select: none; }
+.dshw-board .dshwd-cmd-pre { margin: 6px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--bg-rail); border: 1px solid var(--line); font-size: 11px; line-height: 1.5; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
 @container dshwboard (max-width: 980px) {
   .dshw-board .dshwd-app { grid-template-columns: 248px minmax(0,1fr) 0; }
   .dshw-board .dshwd-app.dshwd-hide-left { grid-template-columns: 0 minmax(0,1fr) 0; }

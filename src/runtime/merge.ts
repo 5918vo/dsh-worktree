@@ -94,14 +94,25 @@ async function buildMergePreflight(
   }
   if (ahead === 0) push('nothing-ahead', '没有领先基线的提交，无需合并')
 
-  // 项目级合并门禁：验收清单还有未核对项时拒绝合并。只作用于未合并的任务；
-  // 已合并任务（post-merge 后续提交）仍允许继续合并到基线。
+  // 项目级合并门禁：验收清单未全部核对或验收命令未通过当前 HEAD 时拒绝合并。
+  // 只作用于未合并的任务；已合并任务（post-merge 后续提交）仍允许继续合并到基线。
   const project = task.projectId ? ctx.store.getProject(task.projectId) : undefined
-  if (!task.mergedAt && project?.mergeGate === 'criteria') {
+  const gate = project?.mergeGate || 'off'
+  if (!task.mergedAt && (gate === 'criteria' || gate === 'both')) {
     const standard = normalizeCriteria(task.acceptanceCriteria)
     const marked = new Set(task.checkedCriteria || [])
     const missing = standard.filter((item) => !marked.has(item)).length
     if (missing > 0) push('criteria-incomplete', `还有 ${missing} 项验收标准未核对；请先在概览中逐项核对，或关闭该项目的合并门禁`)
+  }
+  if (!task.mergedAt && (gate === 'verify' || gate === 'both') && project?.verifyCommand) {
+    const v = task.lastVerify
+    if (!v) {
+      push('verify-required', '项目已开启验收命令门禁，请先运行验收命令并通过后再合并')
+    } else if (v.status !== 'ok') {
+      push('verify-failed', `最近一次验收命令未通过（退出码 ${v.exitCode ?? '未知'}），请修复并重新通过后再合并`)
+    } else if (tipSha && v.headSha && v.headSha !== tipSha) {
+      push('verify-stale', '验收通过后又有新提交，请重新运行验收命令确认当前提交通过')
+    }
   }
 
   const wtDirty = await dirtySummary(ctx, task.worktreePath)
