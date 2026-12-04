@@ -107,16 +107,18 @@ export const WORKBENCH_STAGE_CSS = `
 .dshw-board .dshwd-lifecycle-time { margin-left: auto; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* Acceptance Criteria */
-.dshw-board .dshwd-criteria-progress { height: 3px; background: var(--line); overflow: hidden; margin-bottom: 10px; }
-.dshw-board .dshwd-criteria-progress i { display: block; height: 100%; background: var(--ok); transition: width .2s ease; }
+.dshw-board .dshwd-check-progress { display: flex; gap: 4px; margin: 0 0 10px; }
+.dshw-board .dshwd-check-segment { flex: 1 1 0; height: 3px; border-radius: 2px; background: var(--line-strong); }
+.dshw-board .dshwd-check-segment-on { background: var(--ok); }
+.dshw-board .dshwd-acceptance .dshwd-block-label { color: var(--text-1); }
 .dshw-board .dshwd-check-list { display: flex; flex-direction: column; gap: 6px; }
 .dshw-board .dshwd-check-toggle { background: var(--bg-card); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .12s; }
 .dshw-board .dshwd-check-toggle:hover { border-color: var(--line-strong); }
-.dshw-board .dshwd-check-toggle input[type='checkbox'] { width: 14px; height: 14px; margin: 0; flex-shrink: 0; accent-color: var(--ok); }
+.dshw-board .dshwd-check-toggle input[type='checkbox'] { width: 14px; height: 14px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--ok); }
 .dshw-board .dshwd-check-readonly { color: var(--text-2); padding: 6px 8px; border-radius: 4px; background: var(--bg-card); border: 1px solid var(--line); }
 .dshw-board .dshwd-check-done { opacity: .65; }
-.dshw-board .dshwd-check-item { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-1); }
-.dshw-board .dshwd-check-box { width: 15px; height: 15px; border-radius: 3px; border: 1px solid var(--ok-line); display: grid; place-items: center; font-size: 10px; color: var(--ok); background: var(--ok-soft); flex-shrink: 0; }
+.dshw-board .dshwd-check-item { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; line-height: 1.5; color: var(--text-1); overflow-wrap: anywhere; }
+.dshw-board .dshwd-check-box { width: 15px; height: 15px; margin-top: 2px; border-radius: 3px; border: 1px solid var(--ok-line); display: grid; place-items: center; font-size: 10px; color: var(--ok); background: var(--ok-soft); flex-shrink: 0; }
 .dshw-board .dshwd-check-box.dshwd-todo { background: transparent; border-color: var(--line-strong); color: transparent; }
 .dshw-board .dshwd-check-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dshw-board .dshwd-check-toggle:disabled { cursor: default; opacity: .55; }

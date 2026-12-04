@@ -132,8 +132,13 @@ export function Inspector(props: InspectorProps) {
           onClick: props.onClose,
         }, '×'))
       : null,
-    h('section', { className: 'dshwd-insp-sec' },
-      h('div', { className: 'dshwd-insp-title' }, t.mergeCheck, h('span', { className: dotClass }, '●')),
+    // First screen is the verdict + 4-LED Flight-Check matrix: one sentence,
+    // four readiness LEDs, then base/head shas and risk actions.
+    h('section', { className: 'dshwd-insp-sec dshwd-insp-merge' },
+      h('div', { className: 'dshwd-insp-title' }, t.mergeCheck),
+      h('div', { className: 'dshwd-insp-verdict dshwd-verdict-' + (summary.tone || 'muted') },
+        h('span', { className: 'dshwd-verdict-dot ' + dotClass, 'aria-hidden': 'true' }, '●'),
+        h('span', { className: 'dshwd-verdict-text' }, mergeSummaryText(t, summary))),
       h(
         'div',
         { className: 'dshwd-led-matrix' },
@@ -150,8 +155,6 @@ export function Inspector(props: InspectorProps) {
           hasConflict ? 'err' : preview && preview.checked ? 'pass' : '',
         ),
       ),
-      h('div', { style: { fontSize: '12px', color: summary.tone === 'err' ? 'var(--err)' : summary.tone === 'warn' ? 'var(--warn)' : 'var(--text-2)', lineHeight: '1.5' } },
-        mergeSummaryText(t, summary)),
       h('div', { className: 'dshwd-kv', style: { marginTop: '8px' } },
         h('span', { className: 'dshwd-kv-k' }, t.boardTargetBase),
         h('span', { className: 'dshwd-kv-v dshwd-mono', title: props.baseSha }, `${props.baseLabel} @ ${shortSha(props.baseSha)}`)),
