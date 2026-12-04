@@ -799,5 +799,15 @@
   "gitSyncBtn": "Git sync base",
   "gitSyncHint": "Run git merge directly in the worktree; automatically aborts on conflict and hands off to the session.",
   "gitSyncDone": "Synced latest {base} into the task worktree",
-  "gitSyncConflictHandoff": "Direct sync hit conflicts; aborted cleanly and handing off to the session"
+  "gitSyncConflictHandoff": "Direct sync hit conflicts; aborted cleanly and handing off to the session",
+  "projectMaintenance": "Worktree maintenance",
+  "projectMaintenanceHint": "Batch-clean worktrees of merged tasks or scan for orphan worktrees outside the ledger.",
+  "projectCleanupMergedBtn": "Clean merged tasks ({n})",
+  "projectCleanupMergedDone": "Cleaned {n} merged task worktree(s)",
+  "projectCleanupMergedPartial": "Cleaned {n}, skipped {s} (running or has pending stashes)",
+  "projectScanOrphansBtn": "Scan orphan worktrees",
+  "projectPruneOrphansBtn": "Prune orphans ({n})",
+  "projectOrphansNone": "No orphan worktrees found.",
+  "projectOrphansPruned": "Removed {n} orphan worktree(s) and pruned git metadata",
+  "projectOrphanMissing": "directory missing"
 }

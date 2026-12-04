@@ -24,6 +24,8 @@ import {
 } from './types.js'
 import { isExternalWorktreeDir, worktreeProjectSegment } from '../worktree-layout.js'
 import { copyProjectFiles, normalizeCopyFiles, runShellCommand } from './setup.js'
+import { cleanupTask } from './lifecycle.js'
+import { repoKey } from './types.js'
 
 /** One-line reason for a failed filesystem/git call, for user-facing errors. */
 function describeError(error: unknown): string {
@@ -434,4 +436,97 @@ export async function publishTask(ctx: RuntimeContext, input: PublishInput): Pro
   ctx.store.putTask(task)
   ctx.store.addRecent(repoPath)
   return task
+}
+
+export interface OrphanWorktree {
+  path: string
+  branch: string | null
+  exists: boolean
+}
+
+/**
+ * Clean up all merged (and not yet cleaned) tasks of a project. Tasks that are
+ * currently running, reviewing, or holding pending stashes are skipped with
+ * their reason rather than aborting the whole batch.
+ */
+export async function cleanupMergedTasks(
+  ctx: RuntimeContext,
+  projectId: string,
+  opts: { deleteBranch?: boolean } = {},
+): Promise<{ cleaned: string[]; skipped: Array<{ id: string; title: string; reason: string }> }> {
+  const project = ctx.store.getProject(projectId)
+  if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
+  const candidates = ctx.store.listTasksOfProject(projectId).filter((t) => !!t.mergedAt && !t.cleanedAt)
+  const cleaned: string[] = []
+  const skipped: Array<{ id: string; title: string; reason: string }> = []
+  for (const t of candidates) {
+    try {
+      await cleanupTask(ctx, t.id, { force: false, deleteBranch: !!opts.deleteBranch })
+      cleaned.push(t.id)
+    } catch (error) {
+      skipped.push({ id: t.id, title: t.title, reason: describeError(error) })
+    }
+  }
+  return { cleaned, skipped }
+}
+
+/** Canonical key for comparing worktree paths on Windows (handles 8.3 short paths & slashes). */
+async function canonicalPathKey(p: string): Promise<string> {
+  try {
+    return repoKey(await fs.realpath(p))
+  } catch {
+    return repoKey(p)
+  }
+}
+
+/**
+ * List git worktrees registered in the repository that do not belong to the
+ * main checkout or any task in the ledger.
+ */
+export async function scanOrphanWorktrees(ctx: RuntimeContext, projectId: string): Promise<OrphanWorktree[]> {
+  const project = ctx.store.getProject(projectId)
+  if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
+  const mainKey = await canonicalPathKey(project.repoPath)
+  const knownKeys = new Set(await Promise.all(ctx.store.listTasks().map((t) => canonicalPathKey(t.worktreePath))))
+  const entries = await gitx.worktreeList(ctx.gitPath, project.repoPath)
+  const orphans: OrphanWorktree[] = []
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i]!
+    const key = await canonicalPathKey(entry.path)
+    // Entry 0 of `git worktree list` is always the main working tree.
+    if (i === 0 || key === mainKey || knownKeys.has(key)) continue
+    const exists = await fs.stat(entry.path).then((s) => s.isDirectory()).catch(() => false)
+    orphans.push({ path: entry.path, branch: entry.branch || null, exists })
+  }
+  return orphans
+}
+
+/** Prune stale git worktree metadata and remove orphan worktree directories. */
+export async function pruneOrphanWorktrees(
+  ctx: RuntimeContext,
+  projectId: string,
+  opts: { paths?: string[] } = {},
+): Promise<{ removed: string[]; pruned: true }> {
+  const project = ctx.store.getProject(projectId)
+  if (!project) throw new TaskError(`项目不存在：${projectId}`, 404)
+  return withRepoLock(ctx, project.repoPath, 'prune-orphans', async () => {
+    const orphans = await scanOrphanWorktrees(ctx, projectId)
+    const wanted = Array.isArray(opts.paths) && opts.paths.length
+      ? new Set(opts.paths.map((p) => repoKey(p)))
+      : null
+    const removed: string[] = []
+    for (const orphan of orphans) {
+      if (wanted && !wanted.has(repoKey(orphan.path))) continue
+      if (orphan.exists) {
+        try {
+          await gitx.worktreeRemove(ctx.gitPath, project.repoPath, orphan.path, true)
+        } catch {
+          await fs.rm(orphan.path, { recursive: true, force: true })
+        }
+      }
+      removed.push(orphan.path)
+    }
+    await gitx.worktreePrune(ctx.gitPath, project.repoPath)
+    return { removed, pruned: true }
+  })
 }

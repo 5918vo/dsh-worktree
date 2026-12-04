@@ -275,6 +275,42 @@ export function registerHttp(app: App): () => void {
     }
   })
 
+  route('projects/cleanup-merged', 'POST', async (req, res) => {
+    requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.cleanupMerged(String(body.id || ''), { deleteBranch: body.deleteBranch === true })
+      send(res, 200, { ok: true, ...result })
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
+  route('projects/orphans', 'GET', async (req, res) => {
+    requireToken(req)
+    try {
+      const orphans = await app.runtime.scanOrphans(q(req, 'id'))
+      send(res, 200, { orphans })
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
+  route('projects/prune-orphans', 'POST', async (req, res) => {
+    requireToken(req)
+    const body = await readJson(req)
+    try {
+      const paths = Array.isArray(body.paths) ? body.paths.map(String) : undefined
+      const result = await app.runtime.pruneOrphans(String(body.id || ''), { paths })
+      send(res, 200, { ok: true, ...result })
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
+
   route('tasks', 'GET', async (req, res) => {
     requireToken(req)
     const includeArchived = q(req, 'includeArchived') === '1'

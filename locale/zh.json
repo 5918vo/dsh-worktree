@@ -799,5 +799,15 @@
   "gitSyncBtn": "直接同步基线",
   "gitSyncHint": "直接在 worktree 执行 git merge 合并最新基线；遇到冲突时自动中止并转交会话处理。",
   "gitSyncDone": "已将最新基线 {base} 同步到当前 worktree",
-  "gitSyncConflictHandoff": "直接同步遇到冲突，已自动中止并准备转交会话解决冲突"
+  "gitSyncConflictHandoff": "直接同步遇到冲突，已自动中止并准备转交会话解决冲突",
+  "projectMaintenance": "Worktree 清理与巡检",
+  "projectMaintenanceHint": "批量释放已合并任务的 worktree 目录，或扫描不在台账里的残留 worktree。",
+  "projectCleanupMergedBtn": "一键清理已合并任务（{n}）",
+  "projectCleanupMergedDone": "已清理 {n} 个已合并任务的 worktree",
+  "projectCleanupMergedPartial": "已清理 {n} 个，跳过 {s} 个（运行中或存在暂存）",
+  "projectScanOrphansBtn": "扫描残留 Worktree",
+  "projectPruneOrphansBtn": "清理全部残留（{n}）",
+  "projectOrphansNone": "未发现不在台账里的残留 worktree。",
+  "projectOrphansPruned": "已清理 {n} 个残留 worktree 并执行 git worktree prune",
+  "projectOrphanMissing": "目录已缺失"
 }

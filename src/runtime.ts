@@ -12,7 +12,7 @@ import { Store, TaskMetaPatch } from './store.js'
 import { taskDiff } from './runtime/diff.js'
 import { archiveTask, bindTask, cleanupTask, deleteTask, setCriterionChecked as setCriterionCheckedTask, unarchiveTask, unbindTaskBySession } from './runtime/lifecycle.js'
 import { createTaskPr, mergePreflight, mergePreview, mergeTask, pushTask, reconcilePendingOps, restoreAfterMerge, syncTaskBaseline } from './runtime/merge.js'
-import { addProject, deleteProject, projectViews, publishTask, taskViews, updateProject } from './runtime/projects.js'
+import { addProject, cleanupMergedTasks, deleteProject, projectViews, pruneOrphanWorktrees, publishTask, scanOrphanWorktrees, taskViews, updateProject } from './runtime/projects.js'
 import { runTaskSetup, runTaskVerify } from './runtime/setup.js'
 import { isOpenTarget, openTaskWorktree, type OpenTarget } from './runtime/open.js'
 import { applyStash, backPreflight, backTask, checkoutPreflight, checkoutTask, dropStash, migrateLegacyStashes, stashDiff } from './runtime/review.js'
@@ -168,6 +168,18 @@ export class Runtime {
 
   deleteProject(id: string, opts: { withTasks?: boolean; withWorktrees?: boolean }): Promise<{ deletedTasks: number; deletedWorktrees: number }> {
     return deleteProject(this.ctx, id, opts)
+  }
+
+  cleanupMerged(projectId: string, opts: { deleteBranch?: boolean } = {}) {
+    return cleanupMergedTasks(this.ctx, projectId, opts)
+  }
+
+  scanOrphans(projectId: string) {
+    return scanOrphanWorktrees(this.ctx, projectId)
+  }
+
+  pruneOrphans(projectId: string, opts: { paths?: string[] } = {}) {
+    return pruneOrphanWorktrees(this.ctx, projectId, opts)
   }
 
   projectViews(opts: { includeArchived?: boolean } = {}): Promise<ProjectView[]> {

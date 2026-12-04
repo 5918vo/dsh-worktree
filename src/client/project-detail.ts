@@ -1,7 +1,7 @@
 import { React, h } from './ui'
 import { Banner, Btn, Card, CardHead, Checkbox, CopyBtn, Icon, KV, MenuItem, Modal, Spinner, Stat, BranchCombobox, TextInput } from './primitives'
 import { useBranchInfo } from './hooks'
-import { post } from './context'
+import { getJson, post } from './context'
 import { copyText, cx, downloadText, relTime } from './format'
 import { resolveStatus, pendingLabel } from './status'
 import { boardStatus, boardStatusLabel } from './model'
@@ -27,6 +27,7 @@ export function ProjectDetail(props: any) {
     const [withTasks, setWithTasks] = React.useState(false)
     const [withWorktrees, setWithWorktrees] = React.useState(false)
     const [busy, setBusy] = React.useState('')
+    const [orphans, setOrphans] = React.useState(null as Array<{ path: string; branch: string | null; exists: boolean }> | null)
     const [msg, setMsg] = React.useState('')
     const [err, setErr] = React.useState('')
     const [nameError, setNameError] = React.useState('')
@@ -277,6 +278,37 @@ export function ProjectDetail(props: any) {
       }
     }
 
+    const mergedCleanable = v.tasks.filter((item: any) => !!item.task.mergedAt && !item.task.cleanedAt)
+    const cleanupMerged = () => {
+      if (!mergedCleanable.length) return
+      void act('cleanup-merged', async () => {
+        const res: any = await post('projects/cleanup-merged', { id: project.id, deleteBranch: false })
+        const n = Array.isArray(res?.cleaned) ? res.cleaned.length : 0
+        const s = Array.isArray(res?.skipped) ? res.skipped.length : 0
+        props.notify(
+          s > 0
+            ? String(t.projectCleanupMergedPartial).replace('{n}', String(n)).replace('{s}', String(s))
+            : String(t.projectCleanupMergedDone).replace('{n}', String(n)),
+        )
+      })
+    }
+    const scanOrphans = () => {
+      void act('scan-orphans', async () => {
+        const res: any = await getJson('projects/orphans?id=' + encodeURIComponent(project.id))
+        const list = Array.isArray(res?.orphans) ? res.orphans : []
+        setOrphans(list)
+        if (!list.length) props.notify(t.projectOrphansNone)
+      })
+    }
+    const pruneOrphans = () => {
+      void act('prune-orphans', async () => {
+        const res: any = await post('projects/prune-orphans', { id: project.id })
+        const n = Array.isArray(res?.removed) ? res.removed.length : 0
+        setOrphans([])
+        props.notify(String(t.projectOrphansPruned).replace('{n}', String(n)))
+      })
+    }
+
     const overviewBody = h('div', { className: 'dshw-stage-body' },
       h('div', { className: 'dshw-measure' },
         err ? h('div', { className: 'dshw-err', role: 'alert', style: { marginBottom: '16px' } }, h(Icon, { name: 'alert' }), h('span', null, err)) : null,
@@ -312,6 +344,40 @@ export function ProjectDetail(props: any) {
           h('div', { style: { display: 'flex', gap: '8px' } },
             h(Btn, { variant: 'ghost', size: 'sm', icon: 'copy', disabled: busy === 'report', onClick: () => void copyProjectReport() }, t.projectReportCopy),
             h(Btn, { variant: 'ghost', size: 'sm', icon: 'file', disabled: busy === 'report', onClick: downloadProjectReport }, t.projectReportDownload))),
+        h(Card, null,
+          h(CardHead, { icon: 'trash', title: t.projectMaintenance }),
+          h('div', { className: 'dshw-hint', style: { marginBottom: '10px' } }, t.projectMaintenanceHint),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+            h(Btn, {
+              variant: 'ghost',
+              size: 'sm',
+              icon: 'trash',
+              disabled: busy !== '' || mergedCleanable.length === 0,
+              onClick: cleanupMerged,
+            }, String(t.projectCleanupMergedBtn).replace('{n}', String(mergedCleanable.length))),
+            h(Btn, {
+              variant: 'ghost',
+              size: 'sm',
+              icon: 'search',
+              disabled: busy !== '',
+              onClick: scanOrphans,
+            }, t.projectScanOrphansBtn),
+            orphans && orphans.length > 0
+              ? h(Btn, {
+                variant: 'danger',
+                size: 'sm',
+                icon: 'trash',
+                disabled: busy !== '',
+                onClick: pruneOrphans,
+              }, String(t.projectPruneOrphansBtn).replace('{n}', String(orphans.length)))
+              : null),
+          orphans
+            ? orphans.length === 0
+              ? h('div', { className: 'dshw-hint', style: { marginTop: '8px' } }, t.projectOrphansNone)
+              : h('ul', { style: { margin: '8px 0 0', paddingLeft: '18px', fontSize: '12px' } },
+                orphans.map((o: any, i: number) => h('li', { key: o.path || i, className: 'dshw-mono' },
+                  o.path + (o.branch ? ` (${o.branch})` : '') + (o.exists ? '' : ' · ' + t.projectOrphanMissing))))
+            : null),
         h(Card, null,
           h(CardHead, { title: t.lastActivity }),
           recent.length
