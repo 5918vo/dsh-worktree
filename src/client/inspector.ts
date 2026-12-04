@@ -34,6 +34,12 @@ export interface InspectorProps {
   onOpenWorktree?: (target: 'explorer' | 'terminal' | 'editor') => void
   /** Send the base-sync instruction for the given preview files. */
   onSyncBaseline: (files: string[]) => void
+  /** Directly merge/rebase base into the task worktree via git. */
+  onGitSync?: (mode: 'merge' | 'rebase') => void
+  /** Push the task branch to remote. */
+  onPush?: () => void
+  /** Push and create a GitHub PR via `gh`. */
+  onCreatePr?: () => void
   onArchive: () => void
   onUnarchive: () => void
   onCleanup: () => void
@@ -82,6 +88,14 @@ export function Inspector(props: InspectorProps) {
     ? h('div', { style: { marginTop: '8px', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' } },
       risk
         ? h('span', { className: 'dshwd-chip' + (risk.tone === 'err' ? ' dshwd-err' : risk.tone === 'warn' ? ' dshwd-warn' : '') }, risk.label)
+        : null,
+      canSync && props.onGitSync && !cleaned && dirty === 0 && !agentBusy
+        ? h('button', {
+          className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+          disabled: props.busy !== '',
+          title: t.gitSyncHint,
+          onClick: () => props.onGitSync!('merge'),
+        }, props.busy === 'sync-git' ? t.syncingBaseline : t.gitSyncBtn)
         : null,
       canSync
         ? h('button', {
@@ -144,6 +158,25 @@ export function Inspector(props: InspectorProps) {
         : null,
       previewNoCheck(preview)
         ? h('div', { className: 'dshwd-hint', style: { marginTop: '6px' } }, t.mergePreviewNoCheck)
+        : null,
+      !cleaned && (props.onPush || props.onCreatePr)
+        ? h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
+          props.onPush
+            ? h('button', {
+              type: 'button',
+              className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+              disabled: props.busy !== '' || !task.branch,
+              onClick: props.onPush,
+            }, props.busy === 'push' ? t.pushingBranch : t.pushBranchBtn)
+            : null,
+          props.onCreatePr
+            ? h('button', {
+              type: 'button',
+              className: 'dshwd-btn dshwd-btn-ghost dshwd-btn-mini',
+              disabled: props.busy !== '' || !task.branch || merged,
+              onClick: props.onCreatePr,
+            }, props.busy === 'pr' ? t.creatingPr : t.createPrBtn)
+            : null)
         : null),
 
     h('section', { className: 'dshwd-insp-sec' },

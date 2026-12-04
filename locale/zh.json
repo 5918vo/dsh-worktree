@@ -784,5 +784,20 @@
   "diffFeedbackBtn": "发给会话修改",
   "diffFeedbackPlaceholder": "针对 {path} 提出修改意见（Ctrl/Cmd+Enter 发送）…",
   "diffFeedbackSend": "发送给会话",
-  "diffFeedbackTemplate": "请检查并修改 {path}：\n{note}"
+  "diffFeedbackTemplate": "请检查并修改 {path}：\n{note}",
+  "mergeStrategyLabel": "合并方式",
+  "mergeStrategyNoFF": "保留合并提交（--no-ff）",
+  "mergeStrategySquash": "压缩为单条提交（--squash）",
+  "mergeStrategyFFOnly": "仅快进合并（--ff-only）",
+  "pushBranchBtn": "推送分支",
+  "pushingBranch": "推送中…",
+  "pushDone": "已推送分支 {branch} 到远端",
+  "createPrBtn": "创建 PR",
+  "creatingPr": "创建 PR 中…",
+  "prCreated": "已创建 PR（链接已复制）：{url}",
+  "prCreatedPlain": "已创建 PR",
+  "gitSyncBtn": "直接同步基线",
+  "gitSyncHint": "直接在 worktree 执行 git merge 合并最新基线；遇到冲突时自动中止并转交会话处理。",
+  "gitSyncDone": "已将最新基线 {base} 同步到当前 worktree",
+  "gitSyncConflictHandoff": "直接同步遇到冲突，已自动中止并准备转交会话解决冲突"
 }

@@ -175,6 +175,76 @@ export async function mergeTask(ctx: RuntimeContext, id: string, opts: MergeOpti
   return withRepoLock(ctx, task.repoPath, '合并', () => mergeLocked(ctx, task, opts))
 }
 
+/** Push the task branch to a git remote. */
+export async function pushTask(
+  ctx: RuntimeContext,
+  id: string,
+  opts: { remote?: string; forceWithLease?: boolean } = {},
+): Promise<{ remote: string; branch: string; output: string }> {
+  const task = needTask(ctx, id)
+  if (!task.branch) throw new TaskError('任务没有关联分支', 400)
+  const tipSha = await gitx.revParse(ctx.gitPath, task.repoPath, task.branch)
+  if (!tipSha) throw new TaskError(`任务分支不存在：${task.branch}`, 404)
+  return gitx.pushBranch(ctx.gitPath, task.repoPath, task.branch, {
+    remote: opts.remote,
+    setUpstream: true,
+    forceWithLease: opts.forceWithLease,
+  })
+}
+
+/** Push the task branch (if needed) and create a Pull Request via `gh pr create`. */
+export async function createTaskPr(
+  ctx: RuntimeContext,
+  id: string,
+  opts: { title?: string; body?: string; draft?: boolean; remote?: string; pushFirst?: boolean } = {},
+): Promise<{ url: string; output: string }> {
+  const task = needTask(ctx, id)
+  if (!task.branch || !task.baseBranch) throw new TaskError('任务缺少分支或基线信息', 400)
+  if (opts.pushFirst !== false) {
+    await pushTask(ctx, id, { remote: opts.remote })
+  }
+  const title = (opts.title && opts.title.trim()) || task.title
+  const body = (opts.body && opts.body.trim()) || task.description || ''
+  try {
+    return await gitx.createPullRequest(task.repoPath, {
+      title,
+      body,
+      base: task.baseBranch,
+      head: task.branch,
+      draft: opts.draft,
+    })
+  } catch (error) {
+    throw new TaskError(error instanceof Error ? error.message : String(error), 400)
+  }
+}
+
+/**
+ * Sync the base branch directly into the task worktree via `git merge` or `git rebase`.
+ * Aborts cleanly on conflict and returns the conflicting files so the board can
+ * hand them off to the task's Agent session.
+ */
+export async function syncTaskBaseline(
+  ctx: RuntimeContext,
+  id: string,
+  mode: 'merge' | 'rebase' = 'merge',
+): Promise<{ ok: true; mode: 'merge' | 'rebase' } | { ok: false; conflict: boolean; files: string[]; message: string }> {
+  const task = needTask(ctx, id)
+  if (task.cleanedAt) throw new TaskError('worktree 已清理，无法同步基线', 400)
+  assertAgentIdle(ctx, task)
+  const wtDirty = await dirtySummary(ctx, task.worktreePath)
+  if (wtDirty.count > 0) {
+    throw new TaskError(`worktree 有 ${wtDirty.count} 处未提交改动（${wtDirty.shown}），请先提交后再同步基线`, 409, 'worktree-dirty')
+  }
+  const res = await gitx.syncBaseIntoWorktree(ctx.gitPath, task.worktreePath, task.baseBranch, mode)
+  if (res.ok) {
+    ctx.previewCache.delete(task.id)
+    task.updatedAt = Date.now()
+    ctx.store.putTask(task)
+    return { ok: true, mode }
+  }
+  return res
+}
+
 async function mergeLocked(ctx: RuntimeContext, task: WorktreeTask, opts: MergeOptions = {}): Promise<WorktreeTask> {
   if (task.cleanedAt) throw new TaskError('worktree 已清理，分支若仍在可手动合并')
   assertAgentIdle(ctx, task)
@@ -296,13 +366,24 @@ async function mergeLocked(ctx: RuntimeContext, task: WorktreeTask, opts: MergeO
     task.pendingOp.step = 'merge'
     task.pendingOp.updatedAt = Date.now()
     ctx.store.putTask(task)
+    const strategy = opts.strategy || 'no-ff'
+    const message = (opts.commitMessage && opts.commitMessage.trim()) || gitx.mergeCommitMessage(task)
     try {
-      await gitx.mergeNoFF(ctx.gitPath, repoPath, mergeSha, opts.timeoutMs, gitx.mergeCommitMessage(task))
+      if (strategy === 'squash') {
+        await gitx.mergeSquash(ctx.gitPath, repoPath, mergeSha, message, opts.timeoutMs)
+      } else if (strategy === 'ff-only') {
+        await gitx.mergeFFOnly(ctx.gitPath, repoPath, mergeSha, opts.timeoutMs)
+      } else {
+        await gitx.mergeNoFF(ctx.gitPath, repoPath, mergeSha, opts.timeoutMs, message)
+      }
     } catch (error) {
       const err = error as any
       const text = error instanceof Error ? error.message : String(error)
       await gitx.mergeAbort(ctx.gitPath, repoPath)
       if (err && err.timedOut) throw new TaskError('合并超时，已清理现场；请人工检查后重试', 409, 'timeout')
+      if (strategy === 'ff-only' && /Not possible to fast-forward|diverging/i.test(text)) {
+        throw new TaskError('基线分支已前移，无法快进合并（--ff-only）；请先同步基线或改用合并提交 / 压缩合并', 409, 'not-ff')
+      }
       if (/CONFLICT|Automatic merge failed/i.test(text)) {
         const files = conflictFiles(text)
         const detail = files.length ? `冲突文件：${files.join('、')}。` : ''

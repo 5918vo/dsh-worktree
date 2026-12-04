@@ -45,6 +45,8 @@ export interface AddProjectInput {
   branchPrefix?: string
 }
 
+export type MergeStrategy = 'no-ff' | 'squash' | 'ff-only'
+
 /** Options for a workbench merge. */
 export interface MergeOptions {
   switchToBase?: boolean
@@ -55,6 +57,10 @@ export interface MergeOptions {
   expectedBase?: string
   /** How to handle repo changes that block switching: refuse (default) or stash. */
   dirtyStrategy?: 'refuse' | 'stash'
+  /** Merge commit strategy: `no-ff` (default), `squash`, or `ff-only`. */
+  strategy?: MergeStrategy
+  /** Optional custom commit message (for `no-ff` or `squash`). */
+  commitMessage?: string
   /** Override the git merge timeout (tests inject a short one). */
   timeoutMs?: number
 }

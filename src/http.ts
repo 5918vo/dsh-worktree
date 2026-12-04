@@ -462,6 +462,8 @@ export function registerHttp(app: App): () => void {
     expectedTip: body.expectedTip ? String(body.expectedTip) : undefined,
     expectedBase: body.expectedBase ? String(body.expectedBase) : undefined,
     dirtyStrategy: body.dirtyStrategy === 'stash' ? 'stash' : 'refuse',
+    strategy: body.strategy === 'squash' || body.strategy === 'ff-only' ? body.strategy : 'no-ff',
+    commitMessage: body.commitMessage ? String(body.commitMessage) : undefined,
   }))
   act('merge-restore', async (id) => app.runtime.restoreAfterMerge(id))
   act('cleanup', async (id, body) => app.runtime.cleanup(id, { force: !!body.force, deleteBranch: !!body.deleteBranch, forceDeleteBranch: !!body.forceDeleteBranch }))
@@ -483,6 +485,52 @@ export function registerHttp(app: App): () => void {
       send(res, 200, result)
     } catch (error) {
       if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
+  route('task/push', 'POST', async (req, res) => {
+    requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.push(String(body.id || ''), {
+        remote: body.remote ? String(body.remote) : undefined,
+        forceWithLease: body.forceWithLease === true,
+      })
+      send(res, 200, { ok: true, ...result })
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
+  route('task/pr', 'POST', async (req, res) => {
+    requireToken(req)
+    const body = await readJson(req)
+    try {
+      const result = await app.runtime.createPr(String(body.id || ''), {
+        title: body.title ? String(body.title) : undefined,
+        body: body.body ? String(body.body) : undefined,
+        draft: body.draft === true,
+        remote: body.remote ? String(body.remote) : undefined,
+        pushFirst: body.pushFirst !== false,
+      })
+      send(res, 200, { ok: true, ...result })
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message })
+      send(res, 500, { error: error instanceof Error ? error.message : String(error) })
+    }
+  })
+  route('task/sync', 'POST', async (req, res) => {
+    requireToken(req)
+    const body = await readJson(req)
+    try {
+      const id = String(body.id || '')
+      const mode = body.mode === 'rebase' ? 'rebase' : 'merge'
+      const result = await app.runtime.syncBaseline(id, mode)
+      const task = app.store.getTask(id)
+      const view = task ? await app.runtime.view(task) : null
+      send(res, 200, { ...result, view })
+    } catch (error) {
+      if (error instanceof TaskError) return send(res, error.status, { error: error.message, code: error.code })
       send(res, 500, { error: error instanceof Error ? error.message : String(error) })
     }
   })

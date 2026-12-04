@@ -11,7 +11,7 @@ import { MergePreflight, MergePreview, Project, ProjectView, TaskDiff, TaskSnaps
 import { Store, TaskMetaPatch } from './store.js'
 import { taskDiff } from './runtime/diff.js'
 import { archiveTask, bindTask, cleanupTask, deleteTask, setCriterionChecked as setCriterionCheckedTask, unarchiveTask, unbindTaskBySession } from './runtime/lifecycle.js'
-import { mergePreflight, mergePreview, mergeTask, reconcilePendingOps, restoreAfterMerge } from './runtime/merge.js'
+import { createTaskPr, mergePreflight, mergePreview, mergeTask, pushTask, reconcilePendingOps, restoreAfterMerge, syncTaskBaseline } from './runtime/merge.js'
 import { addProject, deleteProject, projectViews, publishTask, taskViews, updateProject } from './runtime/projects.js'
 import { runTaskSetup, runTaskVerify } from './runtime/setup.js'
 import { isOpenTarget, openTaskWorktree, type OpenTarget } from './runtime/open.js'
@@ -306,6 +306,18 @@ export class Runtime {
 
   merge(id: string, opts: MergeOptions = {}): Promise<WorktreeTask> {
     return mergeTask(this.ctx, id, opts)
+  }
+
+  push(id: string, opts: { remote?: string; forceWithLease?: boolean } = {}) {
+    return pushTask(this.ctx, id, opts)
+  }
+
+  createPr(id: string, opts: { title?: string; body?: string; draft?: boolean; remote?: string; pushFirst?: boolean } = {}) {
+    return createTaskPr(this.ctx, id, opts)
+  }
+
+  syncBaseline(id: string, mode: 'merge' | 'rebase' = 'merge') {
+    return syncTaskBaseline(this.ctx, id, mode)
   }
 
   restoreAfterMerge(id: string): Promise<WorktreeTask> {

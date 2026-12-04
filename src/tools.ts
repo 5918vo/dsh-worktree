@@ -150,7 +150,7 @@ export function registerTools(app: App): () => void {
         type: 'object',
         properties: {
           id: { type: 'string', description: 'Task id from worktree_tasks.' },
-          action: { type: 'string', enum: ['checkout', 'back', 'merge', 'merge-preflight', 'cleanup', 'archive', 'unarchive', 'pin', 'unpin', 'meta', 'setup', 'verify', 'delete'], description: 'Operation.' },
+          action: { type: 'string', enum: ['checkout', 'back', 'merge', 'merge-preflight', 'cleanup', 'archive', 'unarchive', 'pin', 'unpin', 'meta', 'setup', 'verify', 'push', 'pr', 'sync', 'delete'], description: 'Operation.' },
           force: { type: 'boolean', description: 'For cleanup: remove even with uncommitted changes.' },
           delete_branch: { type: 'boolean', description: 'For cleanup: also delete the task branch.' },
           force_delete_branch: { type: 'boolean', description: 'For cleanup: delete an unmerged branch (data loss).' },
@@ -160,6 +160,9 @@ export function registerTools(app: App): () => void {
           expected_tip: { type: 'string', description: 'For merge: task branch tip SHA captured by a preflight (required for safety).' },
           expected_base: { type: 'string', description: 'For merge: base branch SHA captured by a preflight (required for safety).' },
           dirty_strategy: { type: 'string', enum: ['refuse', 'stash'], description: 'For merge: refuse (default) or stash when repo changes block switching.' },
+          merge_strategy: { type: 'string', enum: ['no-ff', 'squash', 'ff-only'], description: 'For merge: no-ff (default), squash, or ff-only.' },
+          commit_message: { type: 'string', description: 'For merge: optional custom commit message.' },
+          sync_mode: { type: 'string', enum: ['merge', 'rebase'], description: 'For sync: merge (default) or rebase base into the task branch.' },
           tags: { type: 'array', items: { type: 'string' }, description: 'For meta: replace the tag list (max 8, 24 chars each; [] clears).' },
           priority: { type: 'string', enum: ['low', 'normal', 'high'], description: 'For meta: set the priority; normal clears it.' },
           notes: { type: 'string', description: 'For meta: set acceptance/handover notes (max 2000 chars; empty clears).' },
@@ -194,6 +197,8 @@ export function registerTools(app: App): () => void {
               dirtyStrategy: args.dirty_strategy === 'stash' ? 'stash' : 'refuse',
               expectedTip: args.expected_tip ? String(args.expected_tip) : undefined,
               expectedBase: args.expected_base ? String(args.expected_base) : undefined,
+              strategy: args.merge_strategy === 'squash' || args.merge_strategy === 'ff-only' ? args.merge_strategy : 'no-ff',
+              commitMessage: args.commit_message ? String(args.commit_message) : undefined,
             }
             // Tools may omit the SHAs; derive them from a preflight (same checks).
             if (!opts.expectedTip || !opts.expectedBase) {
@@ -218,6 +223,18 @@ export function registerTools(app: App): () => void {
           if (action === 'verify') {
             const verified = await app.runtime.runVerify(id)
             return clean({ ok: true, task: brief(await app.runtime.view(verified)), verify: verified.lastVerify || null })
+          }
+          if (action === 'push') {
+            const pushed = await app.runtime.push(id)
+            return clean({ ok: true, ...pushed })
+          }
+          if (action === 'pr') {
+            const pr = await app.runtime.createPr(id)
+            return clean({ ok: true, ...pr })
+          }
+          if (action === 'sync') {
+            const synced = await app.runtime.syncBaseline(id, args.sync_mode === 'rebase' ? 'rebase' : 'merge')
+            return clean(synced)
           }
           if (action === 'delete') {
             await app.runtime.delete(id)

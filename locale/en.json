@@ -784,5 +784,20 @@
   "diffFeedbackBtn": "Send feedback",
   "diffFeedbackPlaceholder": "Review feedback for {path} (Ctrl/Cmd+Enter to send)…",
   "diffFeedbackSend": "Send to session",
-  "diffFeedbackTemplate": "Please review and update {path}:\n{note}"
+  "diffFeedbackTemplate": "Please review and update {path}:\n{note}",
+  "mergeStrategyLabel": "Merge strategy",
+  "mergeStrategyNoFF": "Merge commit (--no-ff)",
+  "mergeStrategySquash": "Squash merge (--squash)",
+  "mergeStrategyFFOnly": "Fast-forward only (--ff-only)",
+  "pushBranchBtn": "Push branch",
+  "pushingBranch": "Pushing…",
+  "pushDone": "Pushed branch {branch} to remote",
+  "createPrBtn": "Create PR",
+  "creatingPr": "Creating PR…",
+  "prCreated": "PR created (URL copied): {url}",
+  "prCreatedPlain": "PR created",
+  "gitSyncBtn": "Git sync base",
+  "gitSyncHint": "Run git merge directly in the worktree; automatically aborts on conflict and hands off to the session.",
+  "gitSyncDone": "Synced latest {base} into the task worktree",
+  "gitSyncConflictHandoff": "Direct sync hit conflicts; aborted cleanly and handing off to the session"
 }

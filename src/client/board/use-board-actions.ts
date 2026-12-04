@@ -171,10 +171,19 @@ export function useBoardActions(args: UseBoardActionsArgs) {
         title: String(t.mergeTitle).replace('{base}', task.baseBranch),
         body: mergeBody,
         sections,
+        select: {
+          label: t.mergeStrategyLabel,
+          defaultValue: 'no-ff',
+          options: [
+            { value: 'no-ff', label: t.mergeStrategyNoFF },
+            { value: 'squash', label: t.mergeStrategySquash },
+            { value: 'ff-only', label: t.mergeStrategyFFOnly },
+          ],
+        },
         label: t.mergeConfirm,
         // Merging is additive and reversible with a revert; red reads as delete.
         danger: false,
-        run: async () => {
+        run: async (_values, strategy) => {
           // The merge must lock exactly the tips the preflight inspected; the
           // cached preview may be older than this preflight result.
           const res: any = await postLong('task/merge', {
@@ -182,6 +191,7 @@ export function useBoardActions(args: UseBoardActionsArgs) {
             switchToBase: !curOnBase,
             restoreTo: true,
             dirtyStrategy: 'refuse',
+            strategy: strategy === 'squash' || strategy === 'ff-only' ? strategy : 'no-ff',
             expectedTip: pf.tipSha || undefined,
             expectedBase: pf.baseSha || undefined,
           })
@@ -523,6 +533,68 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     }
   }
 
+  async function runPush() {
+    if (!selectedTask || busy) return
+    setBusy('push')
+    try {
+      const res: any = await postLong('task/push', { id: selectedTask.task.id })
+      say(String(t.pushDone).replace('{branch}', String((res && res.branch) || selectedTask.task.branch)))
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function runCreatePr() {
+    if (!selectedTask || busy) return
+    setBusy('pr')
+    try {
+      const body = reportMarkdown(selectedTask)
+      const res: any = await postLong('task/pr', {
+        id: selectedTask.task.id,
+        title: selectedTask.task.title,
+        body,
+      })
+      const url = res && res.url ? String(res.url) : ''
+      if (url) {
+        void copyText(url)
+        say(String(t.prCreated).replace('{url}', url))
+      } else {
+        say(t.prCreatedPlain)
+      }
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function runGitSync(mode: 'merge' | 'rebase' = 'merge') {
+    if (!selectedTask || busy) return
+    setBusy('sync-git')
+    try {
+      const res: any = await postLong('task/sync', { id: selectedTask.task.id, mode })
+      if (res && res.ok) {
+        say(String(t.gitSyncDone).replace('{base}', selectedTask.task.baseBranch))
+        void refresh()
+        return
+      }
+      const files = Array.isArray(res && res.files) ? res.files : []
+      if (res && res.conflict && selectedTask.task.sessionId) {
+        say(t.gitSyncConflictHandoff, true)
+        setBusy('')
+        runSyncBaseline(files)
+        return
+      }
+      say(String((res && res.message) || t.failed), true)
+    } catch (e: any) {
+      say(String((e && e.message) || t.failed), true)
+    } finally {
+      setBusy('')
+    }
+  }
+
   return {
     runAction,
     runCriterion,
@@ -532,6 +604,9 @@ export function useBoardActions(args: UseBoardActionsArgs) {
     runSetup,
     runVerify,
     runOpenWorktree,
+    runPush,
+    runCreatePr,
+    runGitSync,
     runCleanup,
     runDeleteTask,
     runMergeRestore,
